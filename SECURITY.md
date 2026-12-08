@@ -9,7 +9,7 @@ This repository contains shell scripts and documentation for configuring CachyOS
 If you discover a security issue in any script or configuration, please report it responsibly:
 
 1. **Do not** open a public GitHub issue for security vulnerabilities
-2. Email **security@iceunit.com** with a description of the issue
+2. Email **sebastienrousseau@users.noreply.github.com** with a description of the issue
 3. Include the affected file(s), line number(s), and a description of the impact
 4. You will receive an acknowledgement within 48 hours
 
