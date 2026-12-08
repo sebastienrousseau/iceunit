@@ -4,6 +4,15 @@ description: Release history and known issues for CachyOS MacBook Air 2020 scrip
 
 # Changelog
 
+## v0.0.3 — December 2026
+
+### Changed
+
+- iceunit.com moves to Cloudflare Workers, built with ssg from `sebastienrousseau/iceunit.github.io`; this repository stops publishing to GitHub Pages (`deploy.yml` and `docs/public/CNAME` removed)
+- Installer: `golang.org/x/sys` 0.41.0 → 0.44.0 (GO-2026-5024), Go 1.25
+
+---
+
 ## v0.0.2 — April 2026
 
 ### Performance

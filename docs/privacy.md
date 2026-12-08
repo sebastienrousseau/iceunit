@@ -1,10 +1,10 @@
 ---
-description: Privacy policy for iceunit.com. No data collection, no analytics, no cookies. Hosted on GitHub Pages.
+description: Privacy policy for iceunit.com. No data collection, no analytics, no cookies. Hosted on Cloudflare Workers.
 ---
 
 # Privacy Policy
 
-**Effective date:** March 2026
+**Effective date:** December 2026
 
 ## Data Collection
 
@@ -18,7 +18,7 @@ This site does **not** collect any personal data. There are:
 
 ## Hosting
 
-This site is hosted on [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages). GitHub may collect technical information such as IP addresses in server logs as described in the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+This site is hosted on [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/). Cloudflare may collect technical information such as IP addresses in server logs as described in the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/). Images on this site load from cloudcdn.pro, which receives the same technical information for each image it serves.
 
 ## External Links
 

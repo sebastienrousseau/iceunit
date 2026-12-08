@@ -60,6 +60,12 @@ New scripts must include corresponding unit tests and pass integration tests bef
 
 The documentation site is built with [VitePress](https://vitepress.dev/) and lives in `docs/`.
 
+iceunit.com itself is published from
+[sebastienrousseau/iceunit.github.io](https://github.com/sebastienrousseau/iceunit.github.io),
+built with ssg and served by Cloudflare Workers; this repository no
+longer publishes to GitHub Pages. A change to a page here also needs
+the same change in that repository's `_posts/`.
+
 ### Local Development
 
 ```bash
