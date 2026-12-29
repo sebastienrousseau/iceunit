@@ -123,9 +123,9 @@ func newModel() model {
 		{Category: "Unlock Code Vault", Software: "Mounting ~/Code", Path: "scripts/05-mount-vault.sh", Weight: 0.5},
 		{Category: "Application Suite", Software: "Browsers, Media & Tools", Path: "scripts/07-install-apps.sh", Weight: 4.0},
 		{Category: "Periodic Maintenance", Software: "TRIM, Cache & Journal", Path: "scripts/08-maintenance.sh", Weight: 2.0},
-		{Category: "Desktop Foundation", Software: "GNOME, Fonts & Timers", Path: "workstation/05-desktop-base.sh", Weight: 3.0},
+		{Category: "Desktop Foundation", Software: "Niri, Dux Shell & greetd", Path: "workstation/05-desktop-base.sh", Weight: 4.0},
+		{Category: "Niri & Dux Shell Setup", Software: "Retina 1.6x, Trackpad & DMS", Path: "workstation/10-niri-setup.sh", Weight: 1.5},
 		{Category: "AI Dev Workstation", Software: "Aider, Docker & Ollama", Path: "workstation/00-ai-dev-workstation.sh", Weight: 3.0},
-		{Category: "GNOME Productivity", Software: "Productivity Tweaks", Path: "workstation/10-gnome-productivity.sh", Weight: 1.0},
 		{Category: "DevOps Tools", Software: "Kubectl & Terraform", Path: "workstation/20-devops-tools.sh", Weight: 3.0},
 		{Category: "Security Tools", Software: "Gitleaks & SOPS", Path: "workstation/30-security-tools.sh", Weight: 2.0},
 		{Category: "Dotfiles Link", Software: "Symbolic Links", Path: "workstation/40-dotfiles-link.sh", Weight: 0.5},
@@ -298,18 +298,19 @@ func (m model) weightedProgress() float64 {
 }
 
 // checkT2Hardware verifies this is a T2 MacBook before starting the installer.
-// CachyOS does not tag kernels with "t2" — we detect the apple_bce module instead.
+// CachyOS kernels expose either apple_bce (legacy) or modular t2bce_* drivers.
 func checkT2Hardware() error {
 	out, err := lsmodCmd()
 	if err != nil {
 		// lsmod failed; skip the check gracefully (e.g. in containers)
 		return nil
 	}
-	if !strings.Contains(string(out), "apple_bce") {
+	mods := string(out)
+	if !strings.Contains(mods, "apple_bce") && !strings.Contains(mods, "t2bce") {
 		return fmt.Errorf(
-			"apple_bce kernel module not loaded.\n" +
+			"apple_bce / t2bce kernel module not loaded.\n" +
 				"  This installer is designed for T2 MacBooks (MacBookAir9,1).\n" +
-				"  If you are on the correct hardware, try: sudo modprobe apple_bce\n" +
+				"  If you are on the correct hardware, try: sudo modprobe apple_bce || sudo modprobe t2bce_core\n" +
 				"  To skip this check, set SKIP_T2_CHECK=1",
 		)
 	}
@@ -340,7 +341,6 @@ var (
 	osExecutable = os.Executable
 	lsmodCmd     = func() ([]byte, error) { return exec.Command("lsmod").Output() }
 )
-
 
 func executeTask(task Task, root string) tea.Cmd {
 	return func() tea.Msg {

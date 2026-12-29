@@ -100,7 +100,7 @@ choose_size() {
     VAULT_SIZE="${input_size:-$DEFAULT_SIZE}"
 
     # Validate format
-    if ! echo "$VAULT_SIZE" | grep -qE '^[1-9][0-9]*[GgMm]$'; then
+    if ! grep -qE '^[1-9][0-9]*[GgMm]$' <<< "$VAULT_SIZE"; then
         error "Invalid size '${VAULT_SIZE}'. Use format like 60G or 100G."
     fi
 

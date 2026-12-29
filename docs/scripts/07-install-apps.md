@@ -34,7 +34,7 @@ The script manages the following standard applications:
 - **Media**: `vlc`, `loupe` (Image viewer).
 - **Editor**: `zed`.
 - **Terminal**: `ghostty`.
-- **System**: `nautilus`, `virt-manager`, `extension-manager`, `gnome-screenshot`.
+- **Wayland & System**: `nautilus`, `virt-manager`, `grim`, `slurp`.
 - **Office**: `libreoffice-fresh`.
 
 ## Prerequisites

@@ -49,14 +49,47 @@ PACKAGE_SHA256="89337f766e4a2e57833075c324838686700818274a29a8a70669273410368144
 
 # ── Mode selection ────────────────────────────────────────────────────────────
 usage() {
-    echo "Usage: $0 [verify|backup|restore|install-pkg]"
+    echo "Usage: $0 [verify|configure|backup|restore|install-pkg|guide]"
     echo ""
-    echo "  verify      — Check current firmware files are present and healthy"
+    echo "  verify      — Check current firmware files and iwd/brcmfmac config"
+    echo "  configure   — Write brcmfmac offload fix and NetworkManager iwd backend"
     echo "  backup      — Back up firmware files to ~/.config/firmware-backup/"
     echo "  restore     — Restore firmware from backup"
     echo "  install-pkg — Re-download firmware package from arch-mact2 mirror"
+    echo "  guide       — Show fresh-install firmware extraction guide"
     echo ""
     echo "Run with no arguments for interactive mode."
+}
+
+require_root() {
+    $DRY_RUN && return 0
+    [[ $EUID -eq 0 ]] || error "Requires sudo: sudo bash $0 configure"
+}
+
+# ── Configure brcmfmac stability & NetworkManager iwd backend ────────────────
+configure_wifi_backend() {
+    header "Configuring BCM4377b Stability & iwd Backend"
+    require_root
+
+    dryrun mkdir -p /etc/modprobe.d
+    dryrun tee /etc/modprobe.d/brcmfmac.conf > /dev/null << 'EOF'
+# MacBook Air 2020 (MacBookAir9,1 — fiji): disable broken BCM4377b firmware offloads
+# Fixes 'set chanspec fail, reason -52', 5 GHz drops, and command-ring deadlocks
+options brcmfmac feature_disable=0x82000
+EOF
+    success "brcmfmac offload quirk written (/etc/modprobe.d/brcmfmac.conf)"
+
+    dryrun mkdir -p /etc/NetworkManager/conf.d
+    dryrun tee /etc/NetworkManager/conf.d/wifi_backend.conf > /dev/null << 'EOF'
+# Use iwd instead of wpa_supplicant for Apple T2 Broadcom BCM4377b Wi-Fi stability
+[device]
+wifi.backend=iwd
+EOF
+    success "NetworkManager iwd backend configured (/etc/NetworkManager/conf.d/wifi_backend.conf)"
+
+    if command -v systemctl &>/dev/null && pacman -Qq iwd &>/dev/null; then
+        dryrun systemctl enable --now iwd 2>/dev/null || true
+    fi
 }
 
 # ── Verify current firmware ───────────────────────────────────────────────────
@@ -87,7 +120,7 @@ verify_firmware() {
     if $all_ok; then
         success "All required firmware files present"
         info "Testing Wi-Fi interface..."
-        if ip link show | grep -q "wlan\|wlp"; then
+        if grep -q "wlan\|wlp" < <(ip link show); then
             local iface
             iface=$(ip link show | grep -oE "wl[a-z0-9]+" | head -1)
             success "Wi-Fi interface active: ${iface}"
@@ -98,10 +131,22 @@ verify_firmware() {
         fi
 
         info "Testing Bluetooth interface..."
-        if rfkill list | grep -q "hci0"; then
+        if grep -q "hci0" < <(rfkill list); then
             success "Bluetooth interface present (hci0)"
         else
             warn "No Bluetooth interface found"
+        fi
+
+        if [[ -f /etc/modprobe.d/brcmfmac.conf ]] && grep -q "feature_disable=0x82000" /etc/modprobe.d/brcmfmac.conf 2>/dev/null; then
+            success "brcmfmac offload fix configured (/etc/modprobe.d/brcmfmac.conf)"
+        else
+            warn "brcmfmac offload fix missing — run: sudo bash $0 configure"
+        fi
+
+        if [[ -f /etc/NetworkManager/conf.d/wifi_backend.conf ]] && grep -q "wifi.backend=iwd" /etc/NetworkManager/conf.d/wifi_backend.conf 2>/dev/null; then
+            success "NetworkManager iwd backend configured"
+        else
+            warn "NetworkManager iwd backend not configured — run: sudo bash $0 configure"
         fi
     else
         warn "Some firmware files are missing. Run: sudo bash $0 install-pkg"
@@ -159,6 +204,7 @@ restore_firmware() {
     fi
 
     success "Firmware restored"
+    configure_wifi_backend
     verify_firmware
 }
 
@@ -195,6 +241,7 @@ install_from_package() {
 
     rm -rf "${pkg_dir}"
     success "Firmware installed from package"
+    configure_wifi_backend
 
     # Reload module
     info "Reloading brcmfmac..."
@@ -276,19 +323,21 @@ interactive() {
     echo "╚══════════════════════════════════════════════════════╝"
     echo -e "${RESET}"
     echo "1) Verify current firmware"
-    echo "2) Backup firmware to ~/.config/firmware-backup/"
-    echo "3) Restore firmware from backup"
-    echo "4) Re-install from arch-mact2 mirror"
-    echo "5) Show fresh-install extraction guide"
+    echo "2) Configure brcmfmac offload fix & iwd backend"
+    echo "3) Backup firmware to ~/.config/firmware-backup/"
+    echo "4) Restore firmware from backup"
+    echo "5) Re-install from arch-mact2 mirror"
+    echo "6) Show fresh-install extraction guide"
     echo "q) Quit"
     echo ""
     read -rp "Choice: " choice
     case "$choice" in
         1) verify_firmware ;;
-        2) backup_firmware ;;
-        3) restore_firmware ;;
-        4) install_from_package ;;
-        5) show_macos_extraction_guide ;;
+        2) configure_wifi_backend ;;
+        3) backup_firmware ;;
+        4) restore_firmware ;;
+        5) install_from_package ;;
+        6) show_macos_extraction_guide ;;
         q) exit 0 ;;
         *) error "Invalid choice" ;;
     esac
@@ -296,17 +345,21 @@ interactive() {
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 if [[ "${1:-}" == "--yes" ]] || [[ "$ASSUME_YES" == "true" ]]; then
-    # In non-interactive mode, we default to verification
+    if [[ $EUID -eq 0 ]] || $DRY_RUN; then
+        configure_wifi_backend
+    fi
     verify_firmware
     exit 0
 fi
 
 case "${1:-}" in
     verify)      verify_firmware ;;
+    configure)   configure_wifi_backend ;;
     backup)      backup_firmware ;;
     restore)     restore_firmware ;;
     install-pkg) install_from_package ;;
     guide)       show_macos_extraction_guide ;;
+    --dry-run)   verify_firmware ;;
     --help|-h)   usage ;;
     "")          interactive ;;
     *)           usage; exit 1 ;;

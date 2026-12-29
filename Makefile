@@ -2,7 +2,7 @@
        test-all verify docs docs-build docs-preview clean \
        init vault thermal wifi optimise bootloader mount unmount apps maintenance \
        backup auto-fix \
-       desktop ai-dev gnome-tweaks devops security dotfiles mise-plugins
+       desktop ai-dev niri devops security dotfiles mise-plugins
 
 SHELL := /bin/bash
 
@@ -67,14 +67,14 @@ auto-fix: ## Verify and auto-fix failed checks (99-verify-install.sh --auto-fix)
 
 # ── Workstation (run individually, supports DRY_RUN=1) ───────────────────────
 
-desktop: ## Desktop foundation — GNOME, fonts, timers (05-desktop-base.sh)
+desktop: ## Desktop foundation — Niri, Dux Shell, greetd, fonts, timers (05-desktop-base.sh)
 	sudo bash workstation/05-desktop-base.sh $(FLAGS)
 
 ai-dev: ## AI/LLM & developer stack (00-ai-dev-workstation.sh)
 	sudo bash workstation/00-ai-dev-workstation.sh $(FLAGS)
 
-gnome-tweaks: ## GNOME productivity tweaks (10-gnome-productivity.sh)
-	bash workstation/10-gnome-productivity.sh $(FLAGS)
+niri: ## Niri + Dux Shell configuration for MacBook Air 2020 (10-niri-setup.sh)
+	bash workstation/10-niri-setup.sh $(FLAGS)
 
 devops: ## DevOps & cloud-native tools (20-devops-tools.sh)
 	sudo bash workstation/20-devops-tools.sh $(FLAGS)

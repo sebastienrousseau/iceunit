@@ -14,16 +14,18 @@ The `99-verify-install.sh` script validates the full system configuration of you
 ### 1. Package Verification
 Scans the local `pacman` database to ensure every required dependency from the `00-system-init` phase is present and accounted for.
 
-### 2. Service Health
-Verifies the active status of critical background daemons:
+### 2. Desktop & Service Health
+Verifies the Wayland desktop stack and background daemons:
+- **Niri & Dux Shell**: Confirms `niri`, `dux-shell`, `xwayland-satellite`, `greetd` + `greetd-tuigreet`, `xdg-desktop-portal-gnome`, `~/.config/niri/config.kdl`, and `niri.service.wants/dms.service`.
 - **Thermal Control**: Checks if `mbpfan` is actively managing your fans.
-- **Power Management**: Confirms `TLP` is active and `power-profiles-daemon` is masked.
+- **Power Management**: Confirms `TLP` and `tlp-pd` are active.
+- **Network**: Verifies `NetworkManager` and the `iwd` Wi-Fi backend (`/etc/NetworkManager/conf.d/wifi_backend.conf`).
 - **Security**: Ensures the `UFW` firewall is protecting your network.
 - **Containers**: Validates that `Docker` or `Podman` is ready for dev work.
 
 ### 3. Hardware Optimisation
 Inspects configuration files and the active kernel state:
-- **T2 Compatibility**: Checks for `intel_idle.max_cstate=4` and other critical T2 parameters.
+- **T2 Bridge & Compatibility**: Checks for `apple_bce` or `t2bce`, `intel_idle.max_cstate=4`, `/etc/modprobe.d/brcmfmac.conf`, and `/etc/modprobe.d/hid_apple.conf`.
 - **Sleep Mode**: Confirms `deep` sleep is the default.
 - **GPU Offload**: Verifies i915 GUC/HUC firmware offloading is configured.
 - **Clock Sync**: Confirms RTC is set to UTC to match macOS.

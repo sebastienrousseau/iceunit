@@ -111,6 +111,14 @@ teardown() {
     [[ "$output" == *"dynamic-test-uuid"* ]]
 }
 
+@test "cmdline: does not include pcie_aspm=off and includes intel_iommu=on" {
+    run grep -c "pcie_aspm=off" "$SCRIPTS_DIR/04-bootloader.sh"
+    [ "$output" = "0" ]
+
+    run grep -c "intel_iommu=on" "$SCRIPTS_DIR/04-bootloader.sh"
+    [ "$output" != "0" ]
+}
+
 @test "cmdline: no hardcoded UUIDs" {
     run grep -c "e22d4eac" "$SCRIPTS_DIR/04-bootloader.sh"
     [ "$output" = "0" ]

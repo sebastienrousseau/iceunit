@@ -174,6 +174,24 @@ teardown() {
 
 # ── enable_services ──────────────────────────────────────────────────────────
 
+@test "install_mbpfan: installs from pacman repo when available" {
+    mock_command_conditional pacman "-Si mbpfan" 0 1
+
+    run install_mbpfan
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"mbpfan installed"* ]]
+}
+
+@test "enable_services: disables conflicting t2fanrd when active" {
+    mock_command systemctl 0
+
+    run enable_services
+
+    [ "$status" -eq 0 ]
+    assert_mock_called_with systemctl "disable --now t2fanrd"
+}
+
 @test "enable_services: enables mbpfan" {
     # systemctl is-active returns success
     mock_command_conditional systemctl "is-active mbpfan" 0 0

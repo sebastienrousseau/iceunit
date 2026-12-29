@@ -98,8 +98,9 @@ update_cmdline() {
     echo "  quiet nowatchdog splash rw \\"
     echo "    intel_idle.max_cstate=4 \\"
     echo "    snd_hda_intel.power_save=0 \\"
-    echo "    pcie_aspm=off \\"
     echo "    mem_sleep_default=deep \\"
+    echo "    intel_iommu=on \\"
+    echo "    iommu=pt \\"
     echo "    rootflags=subvol=/@ \\"
     echo "    root=UUID=$(findmnt -rno UUID /)"
     echo ""
@@ -110,7 +111,7 @@ update_cmdline() {
         cp "$cmdline_file" "${cmdline_file}.bak" 2>/dev/null || true
 
         cat > "$cmdline_file" << 'EOF'
-quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 pcie_aspm=off mem_sleep_default=deep
+quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 mem_sleep_default=deep intel_iommu=on iommu=pt
 EOF
         success "cmdline updated (root= and rootflags= are added by limine-entry-tool automatically)"
 

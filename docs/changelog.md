@@ -6,10 +6,26 @@ description: Release history and known issues for CachyOS MacBook Air 2020 scrip
 
 ## v0.0.3 — December 2026
 
+### Added
+
+- **Niri + Dux Shell (`dux-shell`) Desktop Stack**: replaced GNOME and GDM with `niri`, `dux-shell` (`dms`), `xwayland-satellite`, Wayland portals (`xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`), `matugen`, and `greetd` + `greetd-tuigreet` launching `niri-session` with automatic `pam_gnome_keyring.so` unlock (`workstation/05-desktop-base.sh`)
+- **MacBookAir9,1 Niri Configuration (`workstation/10-niri-setup.sh`)**: deploys `~/.config/niri/dms/outputs.kdl` (`2560x1600` Retina `eDP-1` at `1.6` scale), `~/.config/niri/config.kdl` with Force Touch trackpad settings, Command (`⌘`) as `Mod`, Dux Shell IPC bindings (Spotlight, lock, audio, brightness, clipboard, notifications, Control Center, lid-close lock), keyboard backlight bindings (`smc::kbd_backlight` / `apple::kbd_backlight`), systemd `dms.service` link, and `niri validate` check
+- **Broadcom BCM4377b Stability (`02-wifi-firmware.sh`)**: configures `/etc/modprobe.d/brcmfmac.conf` (`feature_disable=0x82000`) and `/etc/NetworkManager/conf.d/wifi_backend.conf` (`wifi.backend=iwd`) to eliminate 5 GHz drops and `wpa_supplicant` association loops
+- **TLP + `tlp-pd` D-Bus Power Profiles (`00-system-init.sh`, `03-optimise.sh`)**: enables `tlp-pd` alongside `tlp` so Dux Shell Control Center switches power profiles natively over D-Bus without `power-profiles-daemon` conflicts
+- **Apple Keyboard Function Row (`03-optimise.sh`)**: writes `/etc/modprobe.d/hid_apple.conf` (`fnmode=1`) so media and brightness keys work directly while holding `Fn` accesses `F1-F12`
+
 ### Changed
 
+- **Dual `apple_bce` / `t2bce` T2 Kernel Support**: Go installer preflight (`installer/main.go`), `macbook-suspend-fix.service` (`03-optimise.sh`), periodic maintenance (`08-maintenance.sh`), and health audit (`99-verify-install.sh`) now support both legacy `apple_bce` and modular `t2bce` kernel drivers
+- **Kernel Parameters (`03-optimise.sh`, `04-bootloader.sh`)**: added `intel_iommu=on iommu=pt` for T2 PCIe/DMA stability and removed lingering `pcie_aspm=off` from `04-bootloader.sh`
+- **Thermal Conflict Protection (`01-thermal-setup.sh`)**: disables conflicting `t2fanrd.service` when enabling `mbpfan`
+- **Wayland Application Suite (`07-install-apps.sh`)**: replaced GNOME-only `gnome-screenshot` and `extension-manager` with `grim` and `slurp`
 - iceunit.com moves to Cloudflare Workers, built with ssg from `sebastienrousseau/iceunit.github.io`; this repository stops publishing to GitHub Pages (`deploy.yml` and `docs/public/CNAME` removed)
-- Installer: `golang.org/x/sys` 0.41.0 → 0.44.0 (GO-2026-5024), Go 1.25
+- Installer: `golang.org/x/sys` 0.41.0 → 0.44.0 (GO-2026-5024), Go 1.25; Vite pinned to `^6.4.6` (GHSA-p4f5-76q4-ffq7)
+
+### Fixed
+
+- `workstation/05-desktop-base.sh`: accepted `--yes` flag passed by the interactive Go installer (`install.sh`) so unattended runs complete cleanly
 
 ---
 

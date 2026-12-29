@@ -18,8 +18,9 @@ set -Eeuo pipefail
 DRY_RUN=false
 for arg in "$@"; do
     [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
+    [[ "$arg" == "--yes" ]] && continue
     [[ "$arg" == "--help" || "$arg" == "-h" ]] && {
-        echo "Usage: sudo bash $0 [--dry-run] [--help]"
+        echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
         echo "Install and configure mbpfan for MacBook Air 2020 thermal control."
         exit 0
     }
@@ -82,6 +83,10 @@ install_mbpfan() {
 
     if pacman -Q mbpfan &>/dev/null; then
         success "mbpfan already installed — skipping"
+    elif pacman -Si mbpfan &>/dev/null; then
+        info "Installing mbpfan from configured pacman repository..."
+        dryrun pacman -S --needed --noconfirm mbpfan
+        success "mbpfan installed"
     else
         info "Installing mbpfan from AUR via paru/yay..."
         info "You may be prompted for your password."
@@ -217,6 +222,12 @@ EOF
 # ── Enable & start mbpfan ─────────────────────────────────────────────────────
 enable_services() {
     header "Enabling Services"
+
+    # Disable conflicting t2fanrd if pre-installed by CachyOS chwd
+    if systemctl is-active t2fanrd &>/dev/null || systemctl is-enabled t2fanrd &>/dev/null; then
+        info "Disabling conflicting t2fanrd.service so mbpfan has exclusive fan control..."
+        dryrun systemctl disable --now t2fanrd 2>/dev/null || true
+    fi
 
     # Restart thermald with new config
     dryrun systemctl restart thermald || warn "thermald restart failed — continuing"

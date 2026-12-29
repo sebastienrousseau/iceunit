@@ -43,17 +43,18 @@ func TestTaskWeights(t *testing.T) {
 func TestTaskListCompleteness(t *testing.T) {
 	m := newModel()
 	expected := map[string]bool{
-		"scripts/00-system-init.sh":           false,
-		"scripts/00-setup-vault.sh":           false,
-		"scripts/01-thermal-setup.sh":         false,
-		"scripts/02-wifi-firmware.sh":         false,
-		"scripts/03-optimise.sh":              false,
-		"scripts/04-bootloader.sh":            false,
-		"scripts/05-mount-vault.sh":           false,
-		"scripts/07-install-apps.sh":          false,
-		"scripts/08-maintenance.sh":           false,
+		"scripts/00-system-init.sh":            false,
+		"scripts/00-setup-vault.sh":            false,
+		"scripts/01-thermal-setup.sh":          false,
+		"scripts/02-wifi-firmware.sh":          false,
+		"scripts/03-optimise.sh":               false,
+		"scripts/04-bootloader.sh":             false,
+		"scripts/05-mount-vault.sh":            false,
+		"scripts/07-install-apps.sh":           false,
+		"scripts/08-maintenance.sh":            false,
+		"workstation/05-desktop-base.sh":       false,
+		"workstation/10-niri-setup.sh":         false,
 		"workstation/00-ai-dev-workstation.sh": false,
-		"workstation/10-gnome-productivity.sh": false,
 		"workstation/20-devops-tools.sh":       false,
 		"workstation/30-security-tools.sh":     false,
 		"workstation/40-dotfiles-link.sh":      false,
@@ -505,6 +506,17 @@ func TestCheckT2HardwareLoaded(t *testing.T) {
 	err := checkT2Hardware()
 	if err != nil {
 		t.Errorf("Expected nil error with apple_bce loaded, got: %v", err)
+	}
+}
+
+func TestCheckT2HardwareT2BceLoaded(t *testing.T) {
+	orig := lsmodCmd
+	defer func() { lsmodCmd = orig }()
+	lsmodCmd = func() ([]byte, error) { return []byte("t2bce_core 24576 2 t2bce_vhci,t2bce_audio\n"), nil }
+
+	err := checkT2Hardware()
+	if err != nil {
+		t.Errorf("Expected nil error with t2bce_core loaded, got: %v", err)
 	}
 }
 

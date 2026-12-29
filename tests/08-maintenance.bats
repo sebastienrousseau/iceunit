@@ -100,6 +100,15 @@ teardown() {
     [[ "$output" == *"apple_bce module loaded"* ]]
 }
 
+@test "t2 health: detects t2bce stack loaded" {
+    mock_command lsmod 0 "t2bce_core 24576 2 t2bce_vhci,t2bce_audio"
+
+    run t2_health
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"t2bce module stack loaded"* ]]
+}
+
 @test "t2 health: warns when apple_bce missing" {
     mock_command lsmod 0 "snd_hda_intel 54321 0"
 

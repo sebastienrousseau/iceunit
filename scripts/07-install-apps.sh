@@ -37,17 +37,17 @@ success() { echo -e "${GREEN}[OK]${RESET}    $*"; }
 warn()    { echo -e "${YELLOW}[WARN]${RESET}  $*"; }
 error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 
-# Define standard app suite
+# Define standard Wayland / Niri application suite
 APPS=(
     "google-chrome"
     "brave-bin"
     "libreoffice-fresh"
     "loupe"
-    "gnome-screenshot"
+    "grim"
+    "slurp"
     "vlc"
     "ghostty"
     "zed"
-    "extension-manager"
     "virt-manager"
     "nautilus"
 )

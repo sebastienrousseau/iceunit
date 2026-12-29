@@ -38,8 +38,10 @@ link_file() {
   fi
 }
 
-# Example links
+# Link core developer and Wayland configs when present in ~/.dotfiles
 [ -d "$DOTFILES_DIR/config/nvim" ] && link_file "$DOTFILES_DIR/config/nvim" "$CONFIG_DIR/nvim"
+[ -d "$DOTFILES_DIR/config/ghostty" ] && link_file "$DOTFILES_DIR/config/ghostty" "$CONFIG_DIR/ghostty"
+[ -d "$DOTFILES_DIR/config/niri" ] && link_file "$DOTFILES_DIR/config/niri" "$CONFIG_DIR/niri"
 [ -f "$DOTFILES_DIR/config/starship.toml" ] && link_file "$DOTFILES_DIR/config/starship.toml" "$CONFIG_DIR/starship.toml"
 
 log "Dotfiles linking complete."

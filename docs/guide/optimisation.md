@@ -37,6 +37,8 @@ Adds the following to `/etc/kernel/cmdline` (read by `limine-entry-tool`):
 | `intel_idle.max_cstate=4` | Allow efficient C-states while avoiding audio pops |
 | `snd_hda_intel.power_save=0` | Disable HDA power save for T2 audio stability |
 | `mem_sleep_default=deep` | Use deep sleep (S3-equivalent) by default |
+| `intel_iommu=on` | Enable Intel VT-d DMA isolation required by T2 PCIe bridge |
+| `iommu=pt` | IOMMU pass-through mode for low-overhead NVMe/GPU access |
 
 ::: info Limine integration
 Do not edit `/boot/limine.conf` directly. The script updates `/etc/kernel/cmdline` and `limine-entry-tool` regenerates boot entries automatically on kernel updates.
@@ -93,23 +95,21 @@ noatime,compress=zstd:1,space_cache=v2,discard=async
 
 The root UUID is detected automatically via `findmnt`.
 
-### 6. Suspend / Resume Fix
+### 6. Suspend / Resume Fix & Apple Keyboard
 
-Installs `/etc/systemd/system/macbook-suspend-fix.service`:
-- Runs on every resume from suspend
-- Reloads the `apple-bce` module to restore keyboard/trackpad if they freeze after wake
+Installs `/etc/systemd/system/macbook-suspend-fix.service` (reloading `t2bce_vhci`/`t2bce_audio` on modern kernels or `apple-bce` on legacy kernels after wake) and writes `/etc/modprobe.d/hid_apple.conf` (`options hid_apple fnmode=1`) so media and brightness keys work natively while holding `Fn` accesses `F1-F12`.
 
 ::: warning
-The service only reloads `apple-bce`. Wi-Fi (`brcmfmac`) is **not** reloaded by this service — it generally survives suspend without issues.
+The resume service reloads only the T2 BCE bridge (`apple-bce` or `t2bce`). Wi-Fi (`brcmfmac`) is **not** reloaded.
 :::
 
 ### 7. ZRAM Verification
 
 Confirms that ZRAM is correctly configured (15.4 GB, zstd compression). No changes are made — CachyOS configures this during installation.
 
-### 8. Power Profiles Daemon
+### 8. Power Profiles (`tlp` + `tlp-pd` for Dux Shell)
 
-Checks whether both TLP and `power-profiles-daemon` are active. If both are running, the script **warns about the conflict** and shows the commands to disable one or the other. It does not disable either service automatically — this is a manual decision.
+Enables `tlp-pd.service` alongside `tlp.service` (and masks standalone `power-profiles-daemon` in unattended `--yes` mode). `tlp-pd` exposes the standard `org.freedesktop.UPower.PowerProfiles` D-Bus interface backed directly by TLP, allowing Dux Shell Control Center to switch between Power Saver, Balanced, and Performance profiles cleanly.
 
 ### 9. Intel i915 GUC/HUC
 

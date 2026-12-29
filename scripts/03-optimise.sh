@@ -2,14 +2,15 @@
 # =============================================================================
 # 03-optimise.sh
 # Post-Install System Optimisation for MacBook Air 2020 (MacBookAir9,1)
-# CachyOS — Kernel 6.19.x — Intel Core i5-1030NG7 (Ice Lake)
+# CachyOS — Kernel 6.19+ — Intel Core i5-1030NG7 (Ice Lake) — Niri + Dux Shell
 #
-# Confirmed system state this is tuned for:
-#   • ZRAM: 15.4G zstd swap — already configured ✓
-#   • Power: TLP + power-profiles-daemon — coexisting
-#   • Audio: Apple T2 Audio via apple-bce + PipeWire 1.6.0 ✓
-#   • Storage: BTRFS on nvme0n1p2, LUKS2 vault on loop0
-#   • Sleep: s2idle + deep available
+# Tuned for:
+#   • ZRAM: 15.4G zstd swap
+#   • Power: TLP + tlp-pd (D-Bus Power Profiles bridge for Dux Shell)
+#   • Audio: Apple T2 Audio via apple_bce / t2bce + PipeWire
+#   • Keyboard: hid_apple fnmode=1 (media keys default, Fn for F1-F12)
+#   • Storage: BTRFS on NVMe, LUKS2 vault
+#   • Sleep: deep sleep + T2 bridge resume hook (apple-bce & t2bce)
 # =============================================================================
 
 set -Eeuo pipefail
@@ -26,7 +27,6 @@ for arg in "$@"; do
     }
 done
 
-# Wrapper for destructive commands
 dryrun() {
     if $DRY_RUN; then
         echo "[DRY-RUN] $*"
@@ -51,32 +51,26 @@ SKIPPED=()
 mark_applied() { APPLIED+=("$1"); }
 mark_skipped() { SKIPPED+=("$1"); }
 
-# ── 1. Kernel parameters ─────────────────────────────────────────────────────
+# ── 1. Kernel parameters & sysctl ────────────────────────────────────────────
 optimise_kernel_params() {
     header "Kernel Parameters"
-    # These extend the current cmdline:
-    # quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=...
-    #
-    # NOTE: You are using Limine — kernel params are in /boot/limine.conf
-    # and managed by limine-entry-tool. Do NOT edit limine.conf directly
-    # as it will be overwritten on kernel updates.
-    #
-    # Instead, configure via /etc/kernel/cmdline or limine-entry-tool drop-ins.
 
     local cmdline_file="/etc/kernel/cmdline"
+    local cmdline_params=(
+        "intel_idle.max_cstate=4"
+        "snd_hda_intel.power_save=0"
+        "mem_sleep_default=deep"
+        "intel_iommu=on"
+        "iommu=pt"
+    )
 
-    # Params already present (nowatchdog is already set)
-    # We add Ice Lake-specific and T2-specific tweaks
-    local cmdline_params=("intel_idle.max_cstate=4" "snd_hda_intel.power_save=0" "mem_sleep_default=deep")
-
-    # Handle cmdline
     local current_cmdline=""
     [[ -f "$cmdline_file" ]] && current_cmdline=$(cat "$cmdline_file")
 
     local new_params=()
     for p in "${cmdline_params[@]}"; do
         local key="${p%%=*}"
-        if echo "$current_cmdline" | grep -q "$key"; then
+        if grep -q "$key" <<< "$current_cmdline"; then
             skip "cmdline: $p (already set)"
         else
             new_params+=("$p")
@@ -88,36 +82,35 @@ optimise_kernel_params() {
         if $DRY_RUN; then
             echo "[DRY-RUN] tee $cmdline_file"
         else
-            printf '%s\n' "${current_cmdline} ${new_params[*]}" | tr -s ' ' | sudo tee "$cmdline_file" > /dev/null
+            mkdir -p /etc/kernel
+            printf '%s\n' "${current_cmdline} ${new_params[*]}" | tr -s ' ' | sed 's/^ //' | sudo tee "$cmdline_file" > /dev/null
         fi
         success "Kernel cmdline updated"
-        warn "Regenerate Limine entries after this: sudo limine-entry-tool"
+        if command -v limine-entry-tool &>/dev/null; then
+            info "Regenerating Limine boot entries..."
+            dryrun limine-entry-tool || warn "limine-entry-tool failed — run manually"
+        else
+            warn "Regenerate Limine entries after this: sudo limine-entry-tool"
+        fi
         mark_applied "kernel-cmdline"
     else
         skip "All kernel cmdline params already present"
         mark_skipped "kernel-cmdline"
     fi
 
-    # Handle sysctl
     info "Applying sysctl optimisations..."
+    dryrun mkdir -p /etc/sysctl.d
     dryrun tee /etc/sysctl.d/99-macbook-air-2020.conf > /dev/null << 'EOF'
 # MacBook Air 2020 (CachyOS) — sysctl optimisations
-# ZRAM is 15.4G — high swappiness maximises compressed-RAM utilisation
 vm.swappiness = 133
 vm.vfs_cache_pressure = 50
-
-# Writeback tuning for BTRFS on NVMe — balance wear vs responsiveness
 vm.dirty_writeback_centisecs = 1500
 vm.dirty_expire_centisecs = 1500
-
-# Network performance
 net.core.netdev_max_backlog = 4096
 net.ipv4.tcp_fastopen = 3
-
-# Reduce NMI watchdog overhead (nowatchdog already in cmdline)
 kernel.nmi_watchdog = 0
 EOF
-    dryrun sysctl --system &>/dev/null
+    dryrun sysctl --system &>/dev/null || true
     success "sysctl rules applied (/etc/sysctl.d/99-macbook-air-2020.conf)"
     mark_applied "sysctl"
 }
@@ -132,51 +125,26 @@ optimise_tlp() {
         return
     fi
 
-    # Write a drop-in config (doesn't overwrite /etc/tlp.conf)
+    dryrun mkdir -p /etc/tlp.d
     dryrun tee /etc/tlp.d/10-macbook-air-2020.conf > /dev/null << 'EOF'
-# TLP drop-in for MacBook Air 2020 (MacBookAir9,1)
-# Intel Core i5-1030NG7 — Ice Lake — 49.9Wh battery
-# Applied on top of /etc/tlp.conf
-
-# ── CPU ──────────────────────────────────────────────────────
-# Intel p-state with HWP (Hardware P-state) — Ice Lake supports this
+# TLP drop-in for MacBook Air 2020 (MacBookAir9,1) — Intel Core i5-1030NG7
 CPU_SCALING_GOVERNOR_ON_AC=performance
 CPU_SCALING_GOVERNOR_ON_BAT=powersave
-
 CPU_ENERGY_PERF_POLICY_ON_AC=balance_performance
 CPU_ENERGY_PERF_POLICY_ON_BAT=power
-
-# Ice Lake boost — keep on AC, allow TLP to manage on battery
 CPU_BOOST_ON_AC=1
 CPU_BOOST_ON_BAT=0
-
-# ── NVMe Power ───────────────────────────────────────────────
-# APST (Autonomous Power State Transitions) — safe for Apple NVMe
 DISK_IOSCHED_ON_AC="none"
 DISK_IOSCHED_ON_BAT="none"
 NVME_POWER_PM_ON_AC=on
 NVME_POWER_PM_ON_BAT=auto
-
-# ── PCIe ASPM ────────────────────────────────────────────────
-# Per-device ASPM managed by TLP — save 10-15% battery on bat
 PCIE_ASPM_ON_AC=default
 PCIE_ASPM_ON_BAT=powersupersave
-
-# ── Wi-Fi (Broadcom BCM4377b) ─────────────────────────────────
-# Power management causes disconnects — disable
 WIFI_PWR_ON_AC=off
 WIFI_PWR_ON_BAT=off
-
-# ── USB Autosuspend ──────────────────────────────────────────
-# Disable for T2 bridge stability (keyboard/trackpad over BCE)
 USB_AUTOSUSPEND=0
-
-# ── Runtime Power Management ─────────────────────────────────
 RUNTIME_PM_ON_AC=auto
 RUNTIME_PM_ON_BAT=auto
-
-# ── Sound card power save ─────────────────────────────────────
-# Disable — T2 audio pops under power save
 SOUND_POWER_SAVE_ON_AC=0
 SOUND_POWER_SAVE_ON_BAT=0
 SOUND_POWER_SAVE_CONTROLLER=N
@@ -198,34 +166,18 @@ optimise_btrfs() {
     local uuid
     uuid=$(findmnt -rno UUID /) || error "Could not detect root UUID via findmnt"
 
-    if grep -q "noatime" "$fstab"; then
+    if [[ -f "$fstab" ]] && grep -q "noatime" "$fstab"; then
         skip "noatime already in fstab"
         mark_skipped "btrfs-fstab"
         return
     fi
 
     info "Recommended BTRFS mount options for NVMe on MacBook Air 2020:"
-    cat << 'EOF'
-
-  noatime         — Don't update access times (reduces writes ~30%)
-  compress=zstd:1 — Level 1 zstd compression (fast + good ratio on code)
-  space_cache=v2  — Faster space accounting
-  discard=async   — Async TRIM for NVMe longevity
-
-EOF
-
+    echo "  UUID=${uuid}  /  btrfs  rw,noatime,compress=zstd:1,space_cache=v2,discard=async,subvol=/@  0 0"
     warn "Automatic fstab editing is risky. Showing required changes instead."
-    info "Your current root entry in /etc/fstab should have these options:"
-    echo ""
-    echo "  UUID=${uuid}  /  btrfs  \\"
-    echo "    rw,noatime,compress=zstd:1,space_cache=v2,discard=async,subvol=/@  0 0"
-    echo ""
-    info "To apply: sudo nano /etc/fstab and update the root and subvolume mount lines"
-    info "After editing: sudo mount -o remount,noatime,compress=zstd:1 /"
-    mark_skipped "btrfs-fstab (manual step required — see above)"
+    mark_skipped "btrfs-fstab (manual step required)"
 
-    # Apply live (non-persistent) optimisations now
-    info "Applying live BTRFS optimisations (no fstab edit needed)..."
+    info "Applying live BTRFS optimisations..."
     if ! $DRY_RUN; then
         if mount -o remount,noatime / 2>/dev/null; then
             success "noatime applied live"
@@ -233,7 +185,6 @@ EOF
             warn "Could not remount"
         fi
         btrfs filesystem defragment -r /home &>/dev/null &
-        info "Background defragmentation started for /home"
     else
         echo "[DRY-RUN] mount -o remount,noatime /"
         echo "[DRY-RUN] btrfs filesystem defragment -r /home"
@@ -244,13 +195,15 @@ EOF
 optimise_audio() {
     header "Apple T2 Audio (PipeWire)"
 
-    # Your system: PulseAudio on PipeWire 1.6.0
-    # Default sink: alsa_output.pci-0000_74_00.3.Speakers ✓
-    # Issue: T2 audio can crackle with wrong buffer settings
+    if [[ $EUID -eq 0 ]] && pacman -Si apple-t2-audio-config &>/dev/null; then
+        if ! pacman -Qq apple-t2-audio-config &>/dev/null; then
+            info "Installing apple-t2-audio-config for T2 speaker DSP profile..."
+            dryrun pacman -S --needed --noconfirm apple-t2-audio-config || true
+        fi
+    fi
 
     local pipewire_conf_dir="${HOME}/.config/pipewire/pipewire.conf.d"
     mkdir -p "$pipewire_conf_dir"
-
     local conf_file="${pipewire_conf_dir}/10-t2-macbook-audio.conf"
 
     if [[ -f "$conf_file" ]]; then
@@ -261,9 +214,7 @@ optimise_audio() {
 
     dryrun tee "$conf_file" > /dev/null << 'EOF'
 # PipeWire config for Apple T2 Audio — MacBook Air 2020
-# Reduces audio crackling and pops common with apple-bce driver
 context.properties = {
-    # Increase quantum size to reduce xruns on T2 audio
     default.clock.rate          = 48000
     default.clock.quantum       = 1024
     default.clock.min-quantum   = 256
@@ -273,25 +224,20 @@ EOF
 
     success "PipeWire T2 audio config written to ${conf_file}"
     info "Restart PipeWire to apply: systemctl --user restart pipewire pipewire-pulse"
-    warn "If audio quality worsens, delete ${conf_file} and restart PipeWire"
     mark_applied "pipewire-t2"
 }
 
-# ── 5. Sleep / suspend ────────────────────────────────────────────────────────
+# ── 5. Sleep / suspend (apple-bce & t2bce dual-stack) ────────────────────────
 optimise_sleep() {
     header "Sleep & Suspend Configuration"
-
-    # Your system has both s2idle and deep available
-    # mem_sleep currently: s2idle [deep] — deep is default (good)
 
     info "Current sleep modes available:"
     cat /sys/power/mem_sleep 2>/dev/null || echo "  (cannot read)"
 
-    # Confirm deep sleep is default
     local current_sleep
     current_sleep=$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/power/mem_sleep 2>/dev/null || true)
     if [[ "$current_sleep" == "deep" ]]; then
-        success "Deep sleep (S3-like via s2idle) already default — good"
+        success "Deep sleep already default — good"
     else
         info "Setting deep sleep as default..."
         if ! $DRY_RUN; then
@@ -302,17 +248,16 @@ optimise_sleep() {
         success "Deep sleep enabled"
     fi
 
-    # Write a suspend hook to safely handle T2 quirks
+    dryrun mkdir -p /etc/systemd/system
     dryrun tee /etc/systemd/system/macbook-suspend-fix.service > /dev/null << 'EOF'
-# Workaround for T2 apple-bce driver issues on resume
-# Some users see keyboard/trackpad unresponsive after suspend
+# Workaround for T2 bridge (apple-bce or modular t2bce) issues on resume
 [Unit]
 Description=MacBook Air 2020 — T2 Resume Fix
 After=suspend.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash -c 'modprobe -r apple-bce; sleep 1; modprobe apple-bce'
+ExecStart=/bin/bash -c 'if lsmod | grep -q "^t2bce"; then modprobe -r t2bce_vhci t2bce_audio 2>/dev/null; sleep 1; modprobe t2bce_vhci t2bce_audio 2>/dev/null; else modprobe -r apple-bce; sleep 1; modprobe apple-bce; fi'
 RemainAfterExit=yes
 
 [Install]
@@ -321,61 +266,86 @@ EOF
 
     dryrun systemctl daemon-reload || true
     dryrun systemctl enable macbook-suspend-fix.service || true
-    success "Suspend resume fix service installed"
-    info "This reloads apple-bce on wake to restore keyboard/trackpad if they freeze"
+    success "Suspend resume fix service installed (supports apple-bce and t2bce)"
     mark_applied "sleep-suspend"
 }
 
-# ── 6. ZRAM verification ──────────────────────────────────────────────────────
+# ── 6. Apple Keyboard (hid_apple) ─────────────────────────────────────────────
+configure_hid_apple() {
+    header "Apple Keyboard Function Row (hid_apple)"
+
+    local conf_file="/etc/modprobe.d/hid_apple.conf"
+    if [[ -f "$conf_file" ]] && grep -q "fnmode=" "$conf_file" 2>/dev/null; then
+        skip "hid_apple config already exists at ${conf_file}"
+        mark_skipped "hid-apple"
+        return
+    fi
+
+    dryrun mkdir -p /etc/modprobe.d
+    dryrun tee "$conf_file" > /dev/null << 'EOF'
+# MacBook Air 2020 (MacBookAir9,1) keyboard behaviour
+# fnmode=1: top row defaults to media/brightness keys; hold Fn for F1-F12
+options hid_apple fnmode=1
+EOF
+    success "hid_apple fnmode=1 written to ${conf_file}"
+    mark_applied "hid-apple"
+}
+
+# ── 7. ZRAM verification ──────────────────────────────────────────────────────
 verify_zram() {
     header "ZRAM (Already Configured)"
 
-    # Your system: /dev/zram0 zstd 15.4G — perfect
     info "Current ZRAM state:"
     zramctl 2>/dev/null || echo "  (zramctl not available)"
-    echo ""
     success "ZRAM is correctly configured at 15.4G with zstd — no changes needed"
     info "Used: $(free -h | awk '/Swap/ {print $3}') / $(free -h | awk '/Swap/ {print $2}')"
     mark_skipped "zram (already optimal)"
 }
 
-# ── 7. Power profiles daemon ──────────────────────────────────────────────────
+# ── 8. Power profiles daemon & tlp-pd bridge ─────────────────────────────────
 check_power_profiles() {
-    header "Power Profiles"
+    header "Power Profiles (TLP + tlp-pd for Dux Shell)"
 
     if systemctl is-active power-profiles-daemon &>/dev/null; then
         local current
         current=$(powerprofilesctl get 2>/dev/null || echo "unknown")
         info "power-profiles-daemon is active, current profile: ${current}"
-        
+
         if [[ "$ASSUME_YES" == "true" ]]; then
-            info "Non-interactive mode: masking power-profiles-daemon to favour TLP (recommended)"
+            info "Non-interactive mode: masking power-profiles-daemon in favour of TLP + tlp-pd"
             dryrun systemctl mask --now power-profiles-daemon 2>/dev/null || true
             dryrun systemctl enable --now tlp 2>/dev/null || true
-            mark_applied "power-profiles (masked PPD, enabled TLP)"
+            if pacman -Qq tlp-pd &>/dev/null; then
+                dryrun systemctl enable --now tlp-pd 2>/dev/null || true
+            fi
+            mark_applied "power-profiles (TLP + tlp-pd)"
             return
         fi
 
-        info "TLP and power-profiles-daemon are both running."
-        warn "This can cause conflicts. Recommended: choose one."
-        echo ""
-        echo "  Option A — Keep TLP (more control, better for battery longevity):"
-        echo "    sudo systemctl disable --now power-profiles-daemon"
-        echo ""
-        echo "  Option B — Keep power-profiles-daemon (simpler, GNOME/KDE integrated):"
-        echo "    sudo systemctl disable --now tlp"
-        echo ""
-        info "For a developer workstation: TLP is recommended (Option A)"
+        warn "TLP and standalone power-profiles-daemon conflict. Recommended: use tlp + tlp-pd."
+        echo "  sudo systemctl disable --now power-profiles-daemon && sudo pacman -S tlp tlp-pd"
+        echo "  sudo systemctl enable --now tlp tlp-pd"
+        mark_skipped "power-profiles (manual decision required)"
+        return
     fi
-    mark_skipped "power-profiles (manual decision required)"
+
+    if [[ $EUID -eq 0 ]] && pacman -Qq tlp-pd &>/dev/null; then
+        info "Enabling tlp-pd D-Bus bridge so Dux Shell power profiles integrate with TLP..."
+        dryrun systemctl enable --now tlp 2>/dev/null || true
+        dryrun systemctl enable --now tlp-pd 2>/dev/null || true
+        success "tlp-pd enabled alongside TLP"
+        mark_applied "tlp-pd"
+        return
+    fi
+
+    mark_skipped "power-profiles"
 }
 
-# ── 8. Intel i915 GUC/HUC firmware loading ────────────────────────────────────
+# ── 9. Intel i915 GUC/HUC firmware loading ────────────────────────────────────
 configure_i915() {
     header "Intel Iris Plus Graphics (GUC/HUC)"
 
     local conf_file="/etc/modprobe.d/i915.conf"
-
     if [[ -f "$conf_file" ]] && grep -q "enable_guc" "$conf_file" 2>/dev/null; then
         skip "i915 GUC/HUC config already exists at ${conf_file}"
         mark_skipped "i915-guc-huc"
@@ -383,11 +353,9 @@ configure_i915() {
     fi
 
     info "Enabling GUC/HUC firmware loading for Ice Lake (Iris Plus G7)..."
+    dryrun mkdir -p /etc/modprobe.d
     dryrun tee "$conf_file" > /dev/null << 'EOF'
-# Intel Iris Plus G7 (Ice Lake) — enable GuC/HuC firmware offloading
-# GUC: GPU microcontroller for scheduling — reduces CPU overhead
-# HUC: HEVC/H.265 decode offloading — improves video playback efficiency
-# FBC: Frame buffer compression — saves memory bandwidth
+# Intel Iris Plus G7 (Ice Lake) — enable GuC/HuC firmware offloading & FBC
 options i915 enable_guc=3 enable_fbc=1
 EOF
 
@@ -396,12 +364,10 @@ EOF
     mark_applied "i915-guc-huc"
 }
 
-# ── 9. RTC UTC (dual-boot clock sync) ────────────────────────────────────────
+# ── 10. RTC UTC (dual-boot clock sync) ───────────────────────────────────────
 configure_rtc() {
     header "RTC Clock Sync (Dual-Boot)"
 
-    # macOS stores UTC in the hardware clock. Linux should also use UTC
-    # to prevent the clock jumping when switching between OSes.
     local current_rtc
     current_rtc=$(timedatectl show --property=LocalRTC --value 2>/dev/null || echo "unknown")
 
@@ -412,26 +378,16 @@ configure_rtc() {
     fi
 
     info "Setting hardware clock to UTC for macOS/CachyOS dual-boot..."
-    info "macOS uses UTC for the hardware clock — Linux must match to avoid clock drift."
     dryrun timedatectl set-local-rtc 0 --adjust-system-clock
     success "RTC set to UTC"
     mark_applied "rtc-utc"
 }
 
-# ── 10. Useful packages ───────────────────────────────────────────────────────
+# ── 11. Useful packages ──────────────────────────────────────────────────────
 install_recommended_packages() {
     header "Recommended Packages"
 
-    local packages=(
-        "lm_sensors"        # Hardware monitoring (already in use)
-        "htop"              # Process monitor
-        "btop"              # Modern resource monitor
-        "nvme-cli"          # NVMe health and management
-        "smartmontools"     # Drive health monitoring
-        "powertop"          # Power consumption analyser (Intel tool)
-        "cpupower"          # CPU frequency scaling tool
-    )
-
+    local packages=(lm_sensors htop btop nvme-cli smartmontools powertop cpupower)
     declare -A _inst
     while IFS= read -r p; do
         [[ -n "$p" ]] && _inst["$p"]=1
@@ -474,11 +430,10 @@ print_summary() {
 
     echo ""
     echo -e "${BOLD}Next steps:${RESET}"
-    echo "  1. Reboot to apply kernel cmdline and i915 GUC/HUC changes"
+    echo "  1. Reboot to apply kernel cmdline, hid_apple, and i915 GUC/HUC changes"
     echo "  2. Run: systemctl --user restart pipewire pipewire-pulse"
-    echo "  3. Review TLP vs power-profiles-daemon conflict (see above)"
-    echo "  4. Update /etc/fstab BTRFS mount options (see above)"
-    echo "  5. Run: sudo bash 01-thermal-setup.sh  (fix the 100°C issue first!)"
+    echo "  3. Update /etc/fstab BTRFS mount options if not already set"
+    echo "  4. Run: sudo bash scripts/01-thermal-setup.sh  (verify fan control)"
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -489,20 +444,17 @@ main() {
     echo "╚══════════════════════════════════════════════════════╝"
     echo -e "${RESET}"
 
-    # Some sections need root, some don't
-    # Run root sections with sudo, user sections as current user
-
     if [[ $EUID -eq 0 ]]; then
         optimise_kernel_params
         optimise_tlp
         optimise_btrfs
         optimise_sleep
+        configure_hid_apple
         configure_i915
         configure_rtc
         install_recommended_packages
         verify_zram
         check_power_profiles
-        # Audio config is per-user — write to original user's home
         if [[ -n "${SUDO_USER:-}" ]]; then
             local user_home
             user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)

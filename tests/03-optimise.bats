@@ -34,17 +34,19 @@ teardown() {
 
 # ── optimise_kernel_params ───────────────────────────────────────────────────
 
-@test "kernel params: adds missing params to cmdline" {
+@test "kernel params: adds missing params including intel_iommu to cmdline" {
     echo "quiet nowatchdog splash rw" > "${TEST_TEMP}/etc/kernel/cmdline"
 
     run optimise_kernel_params
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"Kernel cmdline updated"* ]]
+    grep -q "intel_iommu=on" "${TEST_TEMP}/etc/kernel/cmdline"
+    grep -q "iommu=pt" "${TEST_TEMP}/etc/kernel/cmdline"
 }
 
 @test "kernel params: skips already-present params" {
-    echo "quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 mem_sleep_default=deep" > "${TEST_TEMP}/etc/kernel/cmdline"
+    echo "quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 mem_sleep_default=deep intel_iommu=on iommu=pt" > "${TEST_TEMP}/etc/kernel/cmdline"
 
     run optimise_kernel_params
 
@@ -202,13 +204,34 @@ teardown() {
     [ -f "${TEST_TEMP}/etc/systemd/system/macbook-suspend-fix.service" ]
 }
 
-@test "sleep: suspend service reloads only apple-bce" {
+@test "sleep: suspend service supports apple-bce and t2bce without touching brcmfmac" {
     echo "s2idle [deep]" > "${TEST_TEMP}/sys/power/mem_sleep"
 
     run optimise_sleep
 
     grep -q "apple-bce" "${TEST_TEMP}/etc/systemd/system/macbook-suspend-fix.service"
+    grep -q "t2bce" "${TEST_TEMP}/etc/systemd/system/macbook-suspend-fix.service"
     ! grep -q "brcmfmac" "${TEST_TEMP}/etc/systemd/system/macbook-suspend-fix.service"
+}
+
+# ── configure_hid_apple ─────────────────────────────────────────────────────
+
+@test "hid_apple: writes fnmode=1 config" {
+    run configure_hid_apple
+
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP}/etc/modprobe.d/hid_apple.conf" ]
+    grep -q "fnmode=1" "${TEST_TEMP}/etc/modprobe.d/hid_apple.conf"
+}
+
+@test "hid_apple: skips if config already exists" {
+    mkdir -p "${TEST_TEMP}/etc/modprobe.d"
+    echo "options hid_apple fnmode=1" > "${TEST_TEMP}/etc/modprobe.d/hid_apple.conf"
+
+    run configure_hid_apple
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"already exists"* ]]
 }
 
 # ── verify_zram ──────────────────────────────────────────────────────────────
