@@ -32,9 +32,9 @@ brings the repository into full L3 alignment with
 | :--- | :--- | :--- | :--- |
 | D1 | Replace GNOME + GDM completely with Niri + `dux-shell` + `greetd-tuigreet` | Cuts idle RAM by ~1 GB on 8/16 GB LPDDR4X, eliminates extension rot, and requires zero AUR login packages | [`docs/adr/0001-niri-and-dux-shell-wayland-stack.md`](adr/0001-niri-and-dux-shell-wayland-stack.md) |
 | D2 | Support dual `apple_bce`/`t2bce`, `brcmfmac` `0x82000` + `iwd`, and `tlp` + `tlp-pd` | Prevents CachyOS modular kernel breakage, 5 GHz Wi-Fi drops, and T2 VHCI USB autosuspend lockups | [`docs/adr/0002-dual-t2-bridge-and-iwd-wifi-hardening.md`](adr/0002-dual-t2-bridge-and-iwd-wifi-hardening.md) |
-| D3 | Target compliance tier `L3` (`criticality: standard`) in `.compliance.yml` | Explicit owner choice on 2026-12-29 to enforce full supply-chain, packaging, fuzzing, and documentation gates | [`.compliance.yml`](../.compliance.yml) |
+| D3 | Target compliance tier `L3` (`criticality: standard`) in `.compliance.yml` | Explicit owner choice on 2026-12-29 to enforce full supply-chain, packaging, fuzzing, and documentation gates | [`.compliance.yml`](https://github.com/sebastienrousseau/iceunit/blob/main/.compliance.yml) |
 | D4 | Approve 6 SHA-pinned GitHub Actions from `standards`/`passmcp` and drop unpinned wrapper actions | Eliminates `ludeeus/action-shellcheck` and `gitleaks-action` while adding SLSA, Scorecard, and Sigstore | [`docs/DEPENDENCIES.md`](DEPENDENCIES.md) |
-| D5 | Backfill SSH-signed `v0.0.2` baseline tag on `main` (`87ce304`) | Anchors local tag presence (`C4.L1`) and exact `v0.0.2...v0.0.3` release changelog diffs | [`CHANGELOG.md`](../CHANGELOG.md) |
+| D5 | Backfill SSH-signed `v0.0.2` baseline tag on `main` (`87ce304`) | Anchors local tag presence (`C4.L1`) and exact `v0.0.2...v0.0.3` release changelog diffs | [`CHANGELOG.md`](https://github.com/sebastienrousseau/iceunit/blob/main/CHANGELOG.md) |
 
 ## 3. Snapshot
 

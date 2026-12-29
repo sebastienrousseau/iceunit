@@ -45,6 +45,7 @@ error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 header()  { echo -e "\n${BOLD}${CYAN}══ $* ══${RESET}\n"; }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
@@ -75,7 +76,7 @@ show_status() {
 
     echo ""
     info "Current kernel cmdline:"
-    cat /proc/cmdline
+    cat /proc/cmdline 2>/dev/null || echo "  (unavailable)"
 }
 
 # ── Update kernel parameters ──────────────────────────────────────────────────

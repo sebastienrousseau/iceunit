@@ -35,11 +35,11 @@ and falls back to the repository parent directory during local source checkouts.
 
 | Ecosystem | Recipe Path | Target |
 | :--- | :--- | :--- |
-| Arch Linux / CachyOS (AUR) | [`pkg/aur/PKGBUILD`](../pkg/aur/PKGBUILD), [`pkg/aur/.SRCINFO`](../pkg/aur/.SRCINFO) | Primary target OS (`makepkg -si`) |
-| Homebrew (macOS / Linux) | [`pkg/brew/iceunit.rb`](../pkg/brew/iceunit.rb) | Pre-flight firmware caching & CLI audit on macOS |
-| Debian / Ubuntu | [`pkg/deb/control`](../pkg/deb/control) | `.deb` staging via `dpkg-deb --root-owner-group` |
-| Fedora / RHEL | [`pkg/rpm/iceunit.spec`](../pkg/rpm/iceunit.spec) | `.rpm` staging via `rpmbuild -bb` |
-| Nix / NixOS | [`pkg/nix/package.nix`](../pkg/nix/package.nix) | Reproducible `buildGoModule` derivation |
+| Arch Linux / CachyOS (AUR) | [`pkg/aur/PKGBUILD`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/aur/PKGBUILD), [`pkg/aur/.SRCINFO`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/aur/.SRCINFO) | Primary target OS (`makepkg -si`) |
+| Homebrew (macOS / Linux) | [`pkg/brew/iceunit.rb`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/brew/iceunit.rb) | Pre-flight firmware caching & CLI audit on macOS |
+| Debian / Ubuntu | [`pkg/deb/control`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/deb/control) | `.deb` staging via `dpkg-deb --root-owner-group` |
+| Fedora / RHEL | [`pkg/rpm/iceunit.spec`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/rpm/iceunit.spec) | `.rpm` staging via `rpmbuild -bb` |
+| Nix / NixOS | [`pkg/nix/package.nix`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/nix/package.nix) | Reproducible `buildGoModule` derivation |
 
 ## Repology & Upstream Tracking
 
@@ -61,4 +61,4 @@ CGO_ENABLED=0 go -C installer build -trimpath -buildvcs=false \
 
 `make repro-check` (and CI) builds the binary twice into separate directories
 and verifies byte-for-byte SHA-256 equality. Release provenance and signature
-verification steps are documented in [`pkg/VERIFY.md`](../pkg/VERIFY.md).
+verification steps are documented in [`pkg/VERIFY.md`](https://github.com/sebastienrousseau/iceunit/blob/main/pkg/VERIFY.md).

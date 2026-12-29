@@ -55,6 +55,8 @@ bash install.sh
 bash install.sh --minimal
 ```
 
+![Terminal recording of iceunit 0.0.3 running bash install.sh --minimal on MacBookAir9,1 with live Bubble Tea progress bar and post-install health audit](https://cloudcdn.pro/iceunit/v1/images/demo-0.0.3.gif)
+
 `install.sh` automatically elevates via `sudo`, bootstraps `go` and `make`, runs `01-thermal-setup.sh` immediately after core package sync to keep CPU temperatures safe, auto-heals missing Wi-Fi firmware, tunes BTRFS `/etc/fstab`, configures Niri + Dux Shell + Ghostty Retina defaults, executes the `99-verify-install.sh` health audit, and prompts you to `sudo reboot` into **`tuigreet` -> Niri + Dux Shell**.
 
 To create your optional passphrase-protected LUKS2 `~/Code` vault at any time after logging into Niri:

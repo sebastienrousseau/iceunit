@@ -86,9 +86,10 @@ printf '\033[1;36mRunning the Iceunit (ICU) installer (profile: %s)...\033[0m\n'
 INSTALLER_DIR="${ROOT_DIR}/installer"
 INSTALLER_BIN="${INSTALLER_DIR}/installer_bin"
 
-# Build cached binary when missing or older than main.go / go.mod
+# Build cached binary when missing or older than Go sources / go.mod
 if [[ ! -x "$INSTALLER_BIN" ]] \
     || [[ "${INSTALLER_DIR}/main.go" -nt "$INSTALLER_BIN" ]] \
+    || [[ "${INSTALLER_DIR}/cli.go" -nt "$INSTALLER_BIN" ]] \
     || [[ "${INSTALLER_DIR}/go.mod" -nt "$INSTALLER_BIN" ]]; then
     (cd "$INSTALLER_DIR" && go build -o "$INSTALLER_BIN" .)
 fi

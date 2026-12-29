@@ -450,6 +450,9 @@ func main() {
 	}
 
 	m := newModel()
+	if !hasControllingTTY() {
+		os.Exit(runHeadless(m, os.Stdout, os.Stderr))
+	}
 	pInstance = tea.NewProgram(m)
 	if _, err := pInstance.Run(); err != nil {
 		fmt.Println("Error:", err)

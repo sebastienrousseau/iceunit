@@ -60,6 +60,7 @@ mark_applied() { APPLIED+=("$1"); }
 mark_skipped() { SKIPPED+=("$1"); }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 

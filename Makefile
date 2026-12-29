@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help check provision provision-minimal bootstrap \
+.PHONY: help check demo provision provision-minimal bootstrap \
        lint markdownlint readme-check plan-check link-check \
        test test-go coverage fuzz sbom test-docker test-integration \
        test-all verify docs docs-build docs-preview clean \
@@ -120,7 +120,7 @@ link-check: ## Verify all internal Markdown links and anchors resolve
 	python3 tools/link_check.py
 
 lint: markdownlint readme-check plan-check link-check ## Run ShellCheck, Go format/vet, and Markdown/standards checks
-	shellcheck install.sh bootstrap-dotfiles.sh scripts/*.sh workstation/*.sh mise-plugins/*/bin/*
+	shellcheck install.sh bootstrap-dotfiles.sh scripts/*.sh workstation/*.sh tools/*.sh mise-plugins/*/bin/*
 	@unformatted="$$(gofmt -l installer)"; \
 	if [ -n "$$unformatted" ]; then \
 		echo "gofmt required on: $$unformatted" >&2; \
@@ -154,6 +154,10 @@ fuzz: ## Replay Go fuzz seed corpus (or mutate when FUZZTIME=10s is set)
 sbom: ## Generate CycloneDX 1.5 JSON SBOM from installer/go.mod into dist/
 	@mkdir -p dist
 	python3 tools/sbom_gen.py --version "$${VERSION:-0.0.3}" --output "dist/iceunit-$${VERSION:-0.0.3}.cdx.json"
+
+demo: ## Render .github/demo.gif from .github/demo.tape via VHS
+	$(MAKE) -f GNUmakefile build-bin
+	vhs .github/demo.tape
 
 check: lint coverage fuzz test ## Single validation gate: lint, coverage, fuzz replay, BATS, and FHS smoke
 	$(MAKE) -f GNUmakefile install-smoke

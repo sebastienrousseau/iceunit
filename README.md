@@ -3,7 +3,7 @@
 
 <p align="center">
   <a href="https://iceunit.com/">
-    <img src="https://cloudcdn.pro/iceunit/v1/logos/iceunit.svg" alt="iceunit logo" width="128" />
+    <img src="https://cloudcdn.pro/iceunit/v1/logos/iceunit-0.0.3.svg" alt="iceunit logo" width="128" />
   </a>
 </p>
 
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src="banner.svg" alt="iceunit banner for CachyOS, Niri, and Dux Shell on the 2020 Intel T2 MacBook Air" width="100%" />
+  <img src="https://cloudcdn.pro/iceunit/v1/images/demo-0.0.3.gif" alt="Terminal recording of iceunit 0.0.3 running bash install.sh --minimal on a MacBookAir9,1 TTY: Bubble Tea progress bar configuring 7 T2 hardware and Niri + Dux Shell modules followed by a green post-install health audit" width="100%" />
 </p>
 
 ---

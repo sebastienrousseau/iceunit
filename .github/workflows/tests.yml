@@ -127,7 +127,7 @@ jobs:
       - name: Run govulncheck on Go installer
         env:
           GOTOOLCHAIN: auto
-        run: go -C installer run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        run: go -C installer run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
       - name: Run npm audit on VitePress docs lockfile
         run: npm audit --audit-level=moderate

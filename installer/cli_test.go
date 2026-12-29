@@ -125,3 +125,58 @@ func TestResolveProjectRootFHSLayout(t *testing.T) {
 		t.Errorf("expected FHS lib/iceunit root %q, got %q", want, got)
 	}
 }
+
+func TestRunHeadlessSuccess(t *testing.T) {
+	root, err := resolveProjectRoot()
+	if err != nil {
+		t.Fatalf("resolveProjectRoot: %v", err)
+	}
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
+	if err := os.MkdirAll(scriptDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(scriptDir)
+
+	okScript := filepath.Join(scriptDir, "headless-ok.sh")
+	if err := os.WriteFile(okScript, []byte("#!/bin/bash\necho ok\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := model{
+		projectRoot: root,
+		tasks:       []Task{{Category: "Headless OK", Software: "ok-pkg", Path: "installer/testdata-exec/headless-ok.sh", Weight: 1.0}},
+	}
+	var out, errBuf bytes.Buffer
+	code := runHeadless(m, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d (%s)", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "Headless OK") {
+		t.Errorf("unexpected headless stdout: %q", out.String())
+	}
+}
+
+func TestRunHeadlessFailure(t *testing.T) {
+	root, err := resolveProjectRoot()
+	if err != nil {
+		t.Fatalf("resolveProjectRoot: %v", err)
+	}
+	m := model{
+		projectRoot: root,
+		tasks:       []Task{{Category: "Headless Fail", Software: "bad-pkg", Path: "installer/testdata-exec/missing-headless.sh", Weight: 1.0}},
+	}
+	var out, errBuf bytes.Buffer
+	code := runHeadless(m, &out, &errBuf)
+	if code != 1 {
+		t.Fatalf("expected exit 1, got %d", code)
+	}
+	if !strings.Contains(errBuf.String(), "Headless Fail") {
+		t.Errorf("unexpected headless stderr: %q", errBuf.String())
+	}
+}
+
+func TestProbeControllingTTYHeadlessEnv(t *testing.T) {
+	t.Setenv("ICEUNIT_HEADLESS", "1")
+	if probeControllingTTY() {
+		t.Error("expected probeControllingTTY()=false when ICEUNIT_HEADLESS=1")
+	}
+}

@@ -224,7 +224,7 @@ optimise_audio() {
     fi
 
     local pipewire_conf_dir="${HOME}/.config/pipewire/pipewire.conf.d"
-    mkdir -p "$pipewire_conf_dir"
+    dryrun mkdir -p "$pipewire_conf_dir"
     local conf_file="${pipewire_conf_dir}/10-t2-macbook-audio.conf"
 
     if [[ -f "$conf_file" ]]; then

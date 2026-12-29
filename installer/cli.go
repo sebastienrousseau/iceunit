@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -27,6 +28,37 @@ var cliOptions = []cliFlag{
 	{Long: "--manpage", Desc: "Print troff manual page (iceunit.1) to standard output"},
 	{Long: "--version", Short: "-V", Desc: "Print iceunit version and exit"},
 	{Long: "--help", Short: "-h", Desc: "Print usage summary and exit"},
+}
+
+var hasControllingTTY = probeControllingTTY
+
+func probeControllingTTY() bool {
+	if os.Getenv("ICEUNIT_HEADLESS") == "1" {
+		return false
+	}
+	f, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	return true
+}
+
+// runHeadless executes all tasks sequentially without opening /dev/tty so
+// unattended CI, container builds, and non-interactive SSH sessions succeed.
+func runHeadless(m model, stdout, stderr io.Writer) int {
+	total := len(m.tasks)
+	for i, task := range m.tasks {
+		msg := executeTask(task, m.projectRoot)()
+		res, ok := msg.(taskCompletedMsg)
+		if ok && res.err != nil {
+			_, _ = fmt.Fprintf(stderr, "[%d/%d] ✗ %s (%v)\n", i+1, total, task.Category, res.err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "[%d/%d] ✓ %s (%s)\n", i+1, total, task.Category, task.Software)
+	}
+	_, _ = fmt.Fprintf(stdout, "✓ Successfully configured %d Iceunit modules\n", total)
+	return 0
 }
 
 // handleMetaFlags processes non-TUI flags (--help, --version, --manpage,

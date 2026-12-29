@@ -46,6 +46,7 @@ error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 header()  { echo -e "\n${BOLD}${CYAN}══ $* ══${RESET}\n"; }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
@@ -55,8 +56,8 @@ preflight() {
 
     # Locate Apple fan/SMC sysfs path using find (safe across all shells)
     local path1 path2
-    path1=$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1)
-    path2=$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1)
+    path1=$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1 || true)
+    path2=$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1 || true)
     APPLESMC_PATH="${path1:-$path2}"
 
     if [[ -n "$APPLESMC_PATH" ]]; then
@@ -110,6 +111,10 @@ install_mbpfan() {
 # ── Write mbpfan config ───────────────────────────────────────────────────────
 configure_mbpfan() {
     header "Writing /etc/mbpfan.conf"
+    if $DRY_RUN; then
+        echo "[DRY-RUN] write /etc/mbpfan.conf"
+        return 0
+    fi
 
     # Back up any existing config
     [[ -f /etc/mbpfan.conf ]] && cp /etc/mbpfan.conf /etc/mbpfan.conf.bak
@@ -175,6 +180,10 @@ handle_thermald() {
     fi
 
     # Write a custom thermald XML that avoids fan control zones
+    if $DRY_RUN; then
+        echo "[DRY-RUN] write /etc/thermald/thermal-conf.xml"
+        return 0
+    fi
     mkdir -p /etc/thermald
     if [[ ! -f /etc/thermald/thermal-conf.xml ]]; then
         cat > /etc/thermald/thermal-conf.xml << 'EOF'
@@ -260,8 +269,8 @@ verify() {
 
     info "Fan speed (should start rising within 30s if hot):"
     # Use find to avoid fish shell glob failures
-    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1)}
-    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1)}
+    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1 || true)}
+    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1 || true)}
     if [[ -n "$APPLESMC_PATH" ]] && [[ -f "${APPLESMC_PATH}/fan1_output" ]]; then
         echo "  fan1: $(cat "${APPLESMC_PATH}/fan1_output") RPM"
     else
