@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+name: Bug Report
+description: Report a defect in an Iceunit script, Go installer, or MacBookAir9,1 hardware configuration.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a defect. Please avoid pasting secrets, passphrases, or private keys.
+  - type: input
+    id: version
+    attributes:
+      label: Iceunit Version or Commit
+      description: Output of `git rev-parse --short HEAD` or `iceunit --version`.
+      placeholder: "v0.0.3"
+    validations:
+      required: true
+  - type: input
+    id: kernel
+    attributes:
+      label: CachyOS Kernel & T2 Driver
+      description: Output of `uname -r` and `lsmod | grep -E 'apple_bce|t2bce'`.
+      placeholder: "6.19.x-cachyos / t2bce_core"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Exact command invoked (for example `bash install.sh --dry-run` or `sudo bash scripts/03-optimise.sh`).
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed vs Expected Behaviour
+      description: Include relevant terminal output or `scripts/99-verify-install.sh` diagnostics.
+    validations:
+      required: true

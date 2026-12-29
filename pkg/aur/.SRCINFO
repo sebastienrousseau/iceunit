@@ -1,0 +1,15 @@
+pkgbase = iceunit
+	pkgdesc = CachyOS hardware enablement and Niri + Dux Shell workstation installer for MacBookAir9,1 (T2)
+	pkgver = 0.0.3
+	pkgrel = 1
+	url = https://github.com/sebastienrousseau/iceunit
+	arch = x86_64
+	arch = aarch64
+	license = Apache-2.0
+	license = MIT
+	makedepends = go>=1.25.0
+	depends = bash
+	source = iceunit-0.0.3.tar.gz::https://github.com/sebastienrousseau/iceunit/archive/refs/tags/v0.0.3.tar.gz
+	sha256sums = SKIP
+
+pkgname = iceunit

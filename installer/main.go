@@ -340,8 +340,13 @@ func resolveProjectRoot() (string, error) {
 	if err != nil {
 		return filepath.Abs("..")
 	}
-	// exe is inside installer/ — go up one level to project root
-	return filepath.Dir(filepath.Dir(exe)), nil
+	// exe is either inside installer/ (checkout) or $(PREFIX)/bin/iceunit (FHS).
+	parent := filepath.Dir(filepath.Dir(exe))
+	fhsRoot := filepath.Join(parent, "lib", "iceunit")
+	if info, err := os.Stat(filepath.Join(fhsRoot, "scripts")); err == nil && info.IsDir() {
+		return fhsRoot, nil
+	}
+	return parent, nil
 }
 
 var (
@@ -433,6 +438,10 @@ func executeTask(task Task, root string) tea.Cmd {
 }
 
 func main() {
+	if handled, code := handleMetaFlags(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
+
 	// T2 hardware pre-flight check (skip with SKIP_T2_CHECK=1)
 	if os.Getenv("SKIP_T2_CHECK") != "1" {
 		if err := checkT2Hardware(); err != nil {

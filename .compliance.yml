@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+# The compliance tier this repository targets (~/Code/AGENTS.md section 5.1).
+# Declared explicitly by the repository owner.
+tier: L3
+criticality: standard
+owner: sebastienrousseau

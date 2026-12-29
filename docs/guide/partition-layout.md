@@ -22,7 +22,7 @@ The MacBook Air 2020 uses a single EFI partition shared between macOS and Linux 
 
 The CachyOS installer creates the following BTRFS subvolume layout by default:
 
-```
+```text
 nvme0n1p2 (BTRFS pool)
 ├── @           → /
 ├── @home       → /home
@@ -35,7 +35,7 @@ nvme0n1p2 (BTRFS pool)
 
 After install, update `/etc/fstab` BTRFS entries to use these options for better performance on NVMe:
 
-```
+```text
 UUID=<uuid>  /  btrfs  noatime,compress=zstd:1,space_cache=v2,discard=async,subvol=@  0 0
 ```
 
@@ -49,7 +49,7 @@ Key options explained:
 
 The reference system uses ZRAM instead of a swap partition:
 
-```
+```text
 /dev/zram0   15.4G   zstd compression
 ```
 

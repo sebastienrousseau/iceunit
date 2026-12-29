@@ -36,7 +36,7 @@ The T2 is a custom ARM-based security chip that sits between Linux and several h
 
 Unlike older MacBooks, the fan on the MacBook Air 2020 running kernel 6.19.x-cachyos is exposed via the **ACPI `APP0001:00` device**, not the traditional `applesmc` platform driver:
 
-```
+```text
 /sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/device:1c/APP0001:00/
 ├── fan1_output   ← current fan speed (RPM)
 ├── fan1_min      ← minimum fan speed (2700 RPM)

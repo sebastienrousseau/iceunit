@@ -1,212 +1,463 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com> -->
+<!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
+
 <p align="center">
   <a href="https://iceunit.com/">
-    <img src="banner.svg" alt="Iceunit (ICU) Banner" width="100%">
+    <img src="https://cloudcdn.pro/iceunit/v1/logos/iceunit.svg" alt="iceunit logo" width="128" />
   </a>
-  <br>
-  <b>Turbocharge your T2 MacBook Air 2020 (Intel) with CachyOS, Niri & Dux Shell</b>
 </p>
 
-# Iceunit — CachyOS + Niri + Dux Shell on MacBook Air 2020 (T2)
+<h1 align="center">iceunit</h1>
 
-[![Tests](https://github.com/sebastienrousseau/iceunit/actions/workflows/tests.yml/badge.svg)](https://github.com/sebastienrousseau/iceunit/actions/workflows/tests.yml)
-[![Docs](https://img.shields.io/badge/docs-iceunit.com-blue)](https://iceunit.com/)
-[![License: Apache-2.0 OR MIT](https://img.shields.io/badge/License-Apache--2.0%20OR%20MIT-green.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-MacBookAir9%2C1-lightgrey)]()
+<p align="center">
+  Zero-touch T2 hardware enablement, self-healing Broadcom Wi-Fi, thermal safety, and Retina 1.6x Niri + Dux Shell Wayland workstation provisioning for CachyOS on the 2020 Intel MacBook Air (<code>MacBookAir9,1</code>).
+</p>
 
-Field-tested scripts and zero-touch workstation automation for installing and optimising [CachyOS](https://cachyos.org) with the [Niri](https://github.com/YaLTeR/niri) scrollable-tiling Wayland compositor, [Dux Shell (`dux-shell`)](https://duxlabs.dev), and `greetd` + `tuigreet` on the 2020 Intel MacBook Air (`MacBookAir9,1`) with Apple T2 Security Chip. Full documentation is available at **[iceunit.com](https://iceunit.com/)**.
+<p align="center">
+  <a href="https://github.com/sebastienrousseau/iceunit/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/sebastienrousseau/iceunit/tests.yml?branch=main&style=for-the-badge&logo=github&label=Build" alt="Build" height="28" /></a>
+  <a href="https://github.com/sebastienrousseau/iceunit/releases"><img src="https://img.shields.io/badge/release-v0.0.3-fc8d62?style=for-the-badge&color=fc8d62&logo=github" alt="Release" height="28" /></a>
+  <a href="https://iceunit.com/"><img src="https://img.shields.io/badge/docs-iceunit.com-555555?style=for-the-badge&labelColor=555555&logo=markdown" alt="Docs" height="28" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/iceunit"><img src="https://img.shields.io/ossf-scorecard/github.com/sebastienrousseau/iceunit?style=for-the-badge&label=OpenSSF%20Scorecard&logo=openssf" alt="OpenSSF Scorecard" height="28" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0_OR_MIT-blue.svg?style=for-the-badge" alt="License: Apache-2.0 OR MIT" height="28" /></a>
+  <a href="docs/POLICIES.md"><img src="https://img.shields.io/badge/go-1.25+-00ADD8.svg?style=for-the-badge&logo=go" alt="Go 1.25 or later" height="28" /></a>
+</p>
 
----
-
-## Hardware & Desktop Compatibility
-
-| Component | Status | Notes |
-|---|---|---|
-| Wayland Compositor (Niri) | Working | Native 2560x1600 @ 1.6x Retina scaling + `xwayland-satellite` |
-| Desktop Shell (`dux-shell`) | Working | Material 3 dynamic theming, Spotlight, notifications, lock, OSD |
-| Login Greeter (`greetd`) | Working | `greetd-tuigreet` launching `niri-session` with PAM keyring unlock |
-| Wi-Fi (BCM4377b `fiji`) | Working | Self-healing firmware + `brcmfmac` (`feature_disable=0x82000`) + `iwd` |
-| Bluetooth (BRCM4377) | Working | `hci_bcm4377` + `bluez` |
-| Audio (T2) | Working | `apple_bce` / `t2bce` + PipeWire + `apple-t2-audio-config` |
-| Keyboard / Backlight | Working | `apple_bce` / `t2bce`, `hid_apple` (`fnmode=1`), `brightnessctl` |
-| Trackpad (Force Touch) | Working | `libinput` tap, natural scroll, disable-while-typing, clickfinger |
-| Graphics (Iris Plus G7) | Working | `i915` hardware acceleration + GuC/HuC firmware offload |
-| Power & Fan Control | Working | `mbpfan` (`APP0001:00`) + `tlp` + `tlp-pd` D-Bus power profiles |
-| NVMe & Vault | Working | Automatic BTRFS `noatime,compress=zstd:1,discard=async` + optional LUKS2 vault |
-| Sleep / Wake & Lid Close | Working | `dms` lock on lid close + `logind` suspend + dual `apple_bce`/`t2bce` resume hook |
-| Webcam | Partial | Staging support depends on kernel version |
-| Thunderbolt | Limited | USB-C charging, data, and DisplayPort Alt Mode work |
-| Touch ID | Not supported | T2 Secure Enclave is inaccessible from Linux |
+<p align="center">
+  <img src="banner.svg" alt="iceunit banner for CachyOS, Niri, and Dux Shell on the 2020 Intel T2 MacBook Air" width="100%" />
+</p>
 
 ---
 
-## Minimal CachyOS Installation Guide (From macOS to Niri + Dux Shell)
+## Contents
 
-Install CachyOS with the **bare minimum base** so zero conflicting display managers, panels, or desktop packages are installed, then let Iceunit build the complete environment in one command.
+**Getting started**
 
-### Step 1 — Prepare on macOS (Before Booting the USB)
+- [Install](#install) - pre-built binaries, distro packages, source build, or one-command bootstrap
+- [Requirements](#requirements) - target hardware (`MacBookAir9,1`), CachyOS base, and minimum toolchain policy
+- [Quick Start](#quick-start) - minimal CachyOS installation guide from macOS to Niri + Dux Shell
+
+**The iceunit ecosystem**
+
+- [The iceunit ecosystem](#the-iceunit-ecosystem) - static Go TUI orchestrator, hardware scripts, workstation modules, and manual
+
+**Reference**
+
+- [Capabilities at a glance](#capabilities-at-a-glance) - `MacBookAir9,1` T2 hardware and Wayland desktop compatibility matrix
+- [Ecosystem comparison](#ecosystem-comparison) - how `iceunit` compares to manual `t2linux` setup and stock desktops
+- [Benchmarks](#benchmarks) - single-fork query batching, memory footprint, and TUI overhead
+- [Features](#features) - thermal safety, self-healing Wi-Fi, Retina Niri + Dux Shell, and LUKS2 vault
+- [Configuration](#configuration) - CLI flags, environment variables, and modular `Makefile` targets
+- [Examples](#examples) - full workstation, minimal laptop profile, dry-run preview, and auto-fix audit
+
+**Operational**
+
+- [When not to use iceunit](#when-not-to-use-iceunit) - unsupported hardware and non-goals
+- [Development](#development) - `make check`, BATS unit tests, Go fuzzing, and Arch Docker suites
+- [Security](#security) - SSH-signed tags (`KEYS.asc`), SLSA provenance, Sigstore, SBOMs, and LUKS2 parameters
+- [Documentation](#documentation) - architecture, ADRs, migration guide, packaging, and `iceunit.com`
+- [Stability guarantees](#stability-guarantees) - `0.0.1` release increments, idempotence, and backup invariants
+- [License](#license) - dual `Apache-2.0 OR MIT` grant
+
+---
+
+## Install
+
+### From a Fresh CachyOS TTY Checkout (Recommended on Target Hardware)
+
+```bash
+sudo pacman -Sy --needed git
+git clone https://github.com/sebastienrousseau/iceunit.git ~/iceunit
+cd ~/iceunit
+bash install.sh
+```
+
+`install.sh` auto-elevates via `sudo`, bootstraps `go` and `make` when absent on
+a fresh headless CachyOS install, compiles and caches the TUI binary, runs every
+module in thermal-safe order, and executes `scripts/99-verify-install.sh`.
+
+### Pre-Built Static Release Archive
+
+Download the verified static archive for `linux-amd64`, `linux-arm64`,
+`darwin-amd64`, or `darwin-arm64` from
+[GitHub Releases](https://github.com/sebastienrousseau/iceunit/releases) and
+verify provenance per [`pkg/VERIFY.md`](pkg/VERIFY.md):
+
+```bash
+gh attestation verify iceunit-0.0.3-linux-amd64.tar.gz --owner sebastienrousseau
+tar -xzf iceunit-0.0.3-linux-amd64.tar.gz
+sudo make -C iceunit-0.0.3-linux-amd64 -f GNUmakefile PREFIX=/usr/local install
+iceunit --version
+```
+
+### Distribution Packages & Unix `GNUmakefile` Contract
+
+Native packaging recipes live under [`pkg/`](pkg/) for Arch Linux / CachyOS
+(`pkg/aur/PKGBUILD`), Homebrew (`pkg/brew/iceunit.rb`), Debian/Ubuntu
+(`pkg/deb/control`), Fedora/RHEL (`pkg/rpm/iceunit.spec`), and Nix
+(`pkg/nix/package.nix`); see [`docs/packaging.md`](docs/packaging.md).
+[Repology](https://repology.org/project/iceunit/versions) tracks package
+availability across repositories.
+
+---
+
+## Requirements
+
+- **Target Hardware**: 2020 Intel MacBook Air (`MacBookAir9,1`) with Apple T2
+  Security Chip, 10th-Gen Intel Ice Lake CPU (`i3-1000NG4`, `i5-1030NG7`, or
+  `i7-1060NG7`), Intel Iris Plus Graphics G7, and Broadcom `BCM4377b` (`fiji`).
+- **Target OS**: CachyOS (`x86_64`) installed with the **Limine** bootloader,
+  **BTRFS** root filesystem, and **No Desktop** (clean TTY baseline).
+- **Network**: Cached Apple EFI firmware (`make wifi-macos`) or temporary USB
+  phone tethering during initial installation.
+
+### Minimum Toolchain Policy
+
+| Toolchain / Component | Minimum Version | CI Tested | Policy |
+| :--- | :--- | :--- | :--- |
+| Go (`installer/go.mod`) | `1.25.0` | `1.25.0`, `stable` | Raising the floor is a documented change in `docs/POLICIES.md` |
+| GNU Bash | `5.1` | `5.2` (Arch, Ubuntu), macOS `bash` | Required for `set -Eeuo pipefail` and associative arrays |
+| CachyOS / Linux Kernel | `6.12+` (`6.19+` recommended) | Arch / CachyOS container | Supports both monolithic `apple_bce` and modular `t2bce_*` |
+| ShellCheck (dev) | `0.10.0` (`0.12.0` recommended) | `0.12.0` / Ubuntu CI | Zero warnings including `SC2337` `pipefail` checks |
+| BATS (`bats-core`, dev) | `1.11.0` | `1.11+` (Linux & macOS) | Required for `make test` (335+ unit tests) |
+| Python (dev checks) | `3.11` | `3.11+` | Standard library only (`tools/*.py`) |
+
+---
+
+## Quick Start
+
+Follow this four-step **Minimal CachyOS Installation Guide** to go from stock
+macOS to a Retina-tuned **Niri + Dux Shell (`dux-shell`)** laptop without
+conflicting display managers or manual config editing.
+
+### Step 1: Prepare on macOS (Before Booting the USB)
 
 1. **Disable T2 Secure Boot**:
-   - Shut down, power on holding **`⌘ + R`** to enter **macOS Recovery**.
-   - Open **Utilities -> Startup Security Utility**, authenticate, and select:
-     - **Secure Boot**: **No Security**
-     - **Allowed Boot Media**: **Allow booting from external or removable media**
-2. **Cache Your Proprietary Broadcom Wi-Fi Firmware to EFI**:
-   - Boot into macOS and cache your `BCM4377b` (`fiji`) Wi-Fi and Bluetooth firmware blobs onto the Apple EFI partition so the CachyOS Live USB has offline Wi-Fi access:
+   - Shut down and power on holding **`Command (⌘) + R`** to enter **macOS Recovery**.
+   - Open **Utilities -> Startup Security Utility**, authenticate, and set
+     **Secure Boot** to **No Security** and **Allowed Boot Media** to
+     **Allow booting from external or removable media**.
+2. **Cache Broadcom Wi-Fi Firmware to the Apple EFI Partition**:
+   - In macOS Terminal, copy your `BCM4377b` Wi-Fi and Bluetooth firmware blobs
+     to the EFI partition so the CachyOS Live USB works offline:
+
      ```bash
      curl -fsSL https://wiki.t2linux.org/tools/firmware.sh -o /tmp/fw.sh && bash /tmp/fw.sh copy_to_efi
      ```
-   - *(Fallback: plug in an iPhone or Android phone over USB with Personal Hotspot / USB Tethering enabled during install; Iceunit will automatically download and SHA-256 verify the firmware post-install.)*
-3. **Carve Out Free Space in macOS Disk Utility** *(keep a 40-50 GB macOS partition for future Apple T2 BridgeOS firmware updates)*:
-   - Open **Disk Utility -> View -> Show All Devices**, select the top-level **Apple SSD**, click **Partition** (not "+ Volume"), add a partition formatted as **Free Space** (or **ExFAT**), and click **Apply**. Leave Apple's ~300 MB internal EFI partition (`nvme0n1p1`) untouched.
 
-### Step 2 — Boot the CachyOS Live USB & Activate Wi-Fi
+   - Fallback: connect an iPhone or Android phone via USB tethering during
+     install; `iceunit` automatically downloads and SHA-256 verifies the
+     firmware on first boot.
+3. **Partition Free Space in macOS Disk Utility**:
+   - Keep a 40-50 GB macOS partition for future Apple T2 BridgeOS updates.
+   - Open **Disk Utility -> View -> Show All Devices**, select the top-level
+     **Apple SSD**, click **Partition**, add a **Free Space** (or **ExFAT**)
+     slice, and leave Apple's 300 MB EFI partition (`nvme0n1p1`) untouched.
 
-1. Flash the latest **CachyOS Desktop Edition (`x86_64`)** ISO to a USB drive, hold **`Option (⌥)`** at power-on, and select **EFI Boot**.
-2. Open a terminal in the live environment to load your cached Wi-Fi firmware and switch NetworkManager to `iwd` (skip if using USB phone tethering):
+### Step 2: Boot the CachyOS Live USB & Activate Wi-Fi
+
+1. Flash the **CachyOS Desktop Edition (`x86_64`)** ISO to USB, hold
+   **`Option (⌥)`** at power-on, and choose **EFI Boot**.
+2. Load the cached EFI firmware and switch NetworkManager to `iwd` (skip if
+   using USB tethering):
+
    ```bash
-   git clone https://github.com/sebastienrousseau/iceunit.git /tmp/iceunit || true
-   # If offline before cloning, extract directly from EFI:
-   sudo mkdir -p /tmp/efi && sudo mount /dev/nvme0n1p1 /tmp/efi && sudo bash /tmp/efi/firmware.sh get_from_efi && sudo umount /tmp/efi
+   sudo mkdir -p /tmp/efi && sudo mount /dev/nvme0n1p1 /tmp/efi
+   sudo bash /tmp/efi/firmware.sh get_from_efi && sudo umount /tmp/efi
    printf '[device]\nwifi.backend=iwd\n' | sudo tee /etc/NetworkManager/conf.d/wifi_backend.conf
    sudo systemctl restart NetworkManager
    ```
-   Connect to your Wi-Fi network from the live tray before launching the installer.
 
-### Step 3 — Exact Minimum Selections in CachyOS Calamares
+### Step 3: Select the Minimal Baseline in CachyOS Calamares
 
-Open **CachyOS Hello -> Launch Installer** and select **only** this minimal baseline:
+Open **CachyOS Hello -> Launch Installer** and choose **only** these options:
 
-| Installer Screen | Exact Selection | Why |
-|---|---|---|
-| **Bootloader Prompt** | **`Limine`** | Required for `/etc/kernel/cmdline` automation and BTRFS snapshot boot menus (`limine-snapper-sync`). |
-| **Desktop Environment** | **`No Desktop`** *(headless TTY)* | Prevents Calamares from installing GDM/SDDM/Plasma/Waybar conflicts; Iceunit provisions Niri + Dux Shell + `greetd-tuigreet` cleanly. |
-| **Packages** | Default **`linux-cachyos`** base only | `chwd` applies the `macbook-t2` profile and 15.4 GB `zstd` ZRAM automatically. Leave optional desktop/gaming groups unchecked. |
-| **Partitions** | **`Manual Partitioning`** | Leave Apple's 300 MB `nvme0n1p1` unmounted (**Keep**). In your Free Space create: **1)** `4096 MiB` `FAT32` mounted at **`/boot`** (`boot` flag), and **2)** remaining space as **`btrfs`** mounted at **`/`**. No swap partition needed. |
-| **Users** | Lowercase user, **Autologin OFF** | Keep *"Log in automatically"* **unchecked** so `greetd` + `tuigreet` unlocks `gnome-keyring` via PAM on login. |
+| Installer Screen | Exact Selection | Reason |
+| :--- | :--- | :--- |
+| **Bootloader** | **`Limine`** | Enables `/etc/kernel/cmdline` automation and BTRFS snapshot boot entries (`limine-snapper-sync`). |
+| **Desktop Environment** | **`No Desktop`** (headless TTY) | Avoids GDM, SDDM, Plasma, or Waybar conflicts; `iceunit` installs Niri + Dux Shell + `greetd-tuigreet`. |
+| **Packages** | Default **`linux-cachyos`** base | `chwd` configures the `macbook-t2` profile and ZRAM automatically. Leave optional desktop groups unchecked. |
+| **Partitions** | **`Manual Partitioning`** | Keep `nvme0n1p1` untouched. In Free Space create: **1)** `4096 MiB` `FAT32` at `/boot` (`boot` flag), **2)** rest as `btrfs` at `/`. |
+| **Users** | Lowercase username, **Autologin OFF** | Allows `greetd` + `tuigreet` to unlock `gnome-keyring` via PAM at login. |
 
-Click **Install**, remove the USB drive when finished, and reboot.
+### Step 4: First TTY Boot & One-Command Provisioning
 
-### Step 4 — First TTY Boot: One-Command Iceunit Setup
-
-Log into the text **TTY1** prompt (connect Wi-Fi via `nmtui` if needed) and run:
+Log into **TTY1** (`nmtui` connects Wi-Fi if needed) and run:
 
 ```bash
 sudo pacman -Sy --needed git
 git clone https://github.com/sebastienrousseau/iceunit.git ~/iceunit
 cd ~/iceunit
 
-# Full workstation (T2 hardware + Niri + Dux Shell + AI/DevOps/Apps + Firewall):
+# Full workstation (T2 hardware + Niri + Dux Shell + AI/DevOps/Apps + UFW):
 bash install.sh
 
-# Or minimal laptop desktop only (T2 hardware + Niri + Dux Shell + greetd only):
+# Or minimal desktop (T2 hardware + Niri + Dux Shell + greetd only):
 bash install.sh --minimal
 ```
 
-`install.sh` automatically elevates via `sudo`, bootstraps `go` and `make`, runs thermal fan protection immediately after package sync, heals missing Wi-Fi firmware, tunes BTRFS `/etc/fstab`, installs and validates Niri + Dux Shell + Retina HiDPI defaults, runs the `99-verify-install.sh` health audit, and prompts you to `sudo reboot` straight into **`tuigreet` -> Niri + Dux Shell**:
-- **`⌘ + Space`** — Dux Shell Spotlight launcher
-- **`⌘ + Return`** — Ghostty terminal (pre-tuned for Retina + JetBrainsMono Nerd Font)
-- **`⌘ + ,`** — Dux Shell Settings (wallpaper, Material 3 dynamic themes, displays, audio, TLP power profiles)
-- **`make vault`** *(optional, anytime later)* — interactively create your passphrase-protected LUKS2 `~/Code` vault
+Reboot with `sudo reboot` into **`tuigreet` -> Niri + Dux Shell**:
+
+- **`⌘ + Space`**: Dux Shell Spotlight launcher
+- **`⌘ + Return`**: Ghostty terminal (JetBrainsMono Nerd Font, Retina HiDPI)
+- **`⌘ + ,`**: Dux Shell Control Center (Material 3 themes, audio, `tlp-pd` power profiles)
 
 ---
 
-## Repository Structure
+## The iceunit ecosystem
 
-```
-iceunit/
-├── .github/                     # GitHub Actions CI workflows
-├── docs/                        # VitePress documentation sources
-├── installer/                   # Go + Bubble Tea interactive TUI installer
-│   ├── main.go                  # TUI orchestrator (full & --minimal profiles)
-│   ├── main_test.go             # Installer unit tests
-│   └── go.mod                   # Go module definition
-├── mise-plugins/                # Mise plugin infrastructure for AI tools
-│   ├── ollama/bin/              # Ollama version manager
-│   ├── claude-code/bin/         # Claude Code version manager
-│   └── droid-factory/bin/       # Droid (Factory AI) version manager
-├── scripts/                     # Core T2 MacBook Air hardware scripts
-│   ├── 00-setup-vault.sh        # Interactive LUKS2 encrypted vault creation
-│   ├── 00-system-init.sh        # Smart core package synchronisation
-│   ├── 01-thermal-setup.sh      # mbpfan fan curve & thermald RAPL control
-│   ├── 02-wifi-firmware.sh      # BCM4377b auto-heal, live-iso, macos-cache & iwd
-│   ├── 03-optimise.sh           # Kernel cmdline, fstab BTRFS, tlp-pd, audio, hid_apple
-│   ├── 04-bootloader.sh         # Limine & optional rEFInd boot management
-│   ├── 05-mount-vault.sh        # Unlock and mount ~/Code vault
-│   ├── 06-unmount-vault.sh      # Lock and unmount ~/Code vault
-│   ├── 07-install-apps.sh       # Wayland application suite (Ghostty, Zed, Brave, etc.)
-│   ├── 08-maintenance.sh        # Periodic system & T2 health maintenance
-│   └── 99-verify-install.sh     # System health audit & --auto-fix repair
-├── tests/                       # Unit and Docker integration test suites
-│   ├── *.bats                   # bats-core unit tests
-│   ├── Dockerfile.unit          # Arch Linux unit test container
-│   ├── Dockerfile.integration   # Arch Linux integration test container
-│   ├── test_helper.bash         # Test framework & mocks
-│   └── integration/             # Integration test runner
-├── workstation/                 # Workstation & Niri + Dux Shell provisioning
-│   ├── 05-desktop-base.sh       # Single-batch Niri, dux-shell, greetd-tuigreet & services
-│   ├── 10-niri-setup.sh         # Retina 1.6x config.kdl, Wayland env, Ghostty & DMS
-│   ├── 00-ai-dev-workstation.sh # AI/LLM & developer stack
-│   ├── 20-devops-tools.sh       # Kubernetes & cloud-native tools
-│   ├── 30-security-tools.sh     # UFW firewall & secrets hardening
-│   ├── 40-dotfiles-link.sh      # User-aware symbolic configuration links
-│   └── 50-mise-plugins.sh       # User-aware Mise plugin infrastructure
-├── bootstrap-dotfiles.sh        # Dotfiles bootstrap helper
-├── install.sh                   # Zero-prerequisite unified installer entry point
-├── Makefile                     # Task runner for install, verify, and test
-├── LICENSE                      # Dual license pointer (Apache-2.0 OR MIT)
-├── LICENSE-APACHE               # Apache License 2.0
-└── LICENSE-MIT                  # MIT License
-```
-
-## Core Hardware Scripts
-
-| Script | Purpose | Status | Run As | Docs |
-|---|---|---|---|---|
-| `00-system-init.sh` | Smart package sync (`tlp-pd`, `iwd`, CLI) | **Mandatory** | `make init` | [Reference](https://iceunit.com/scripts/00-system-init/) |
-| `01-thermal-setup.sh` | Fix fan/thermal control (`mbpfan`) | **Mandatory** | `make thermal` | [Reference](https://iceunit.com/scripts/01-thermal-setup/) |
-| `02-wifi-firmware.sh` | Self-healing BCM4377b firmware, `live-iso` & `iwd` | **Mandatory** | `make wifi` | [Reference](https://iceunit.com/scripts/02-wifi-firmware/) |
-| `03-optimise.sh` | Kernel, BTRFS `fstab`, `tlp-pd`, PipeWire, `hid_apple` | Recommended | `make optimise` | [Reference](https://iceunit.com/scripts/03-optimise/) |
-| `04-bootloader.sh` | Limine sync, snapshot timer & boot order | Recommended | `make bootloader` | [Reference](https://iceunit.com/scripts/04-bootloader/) |
-| `07-install-apps.sh` | Wayland application suite | Optional | `make apps` | [Reference](https://iceunit.com/scripts/07-install-apps/) |
-| `00-setup-vault.sh` | Create passphrase-protected LUKS2 vault | Optional | `make vault` | [Reference](https://iceunit.com/scripts/00-setup-vault/) |
-| `05-mount-vault.sh` | Unlock and mount vault | Optional | `make mount` | [Reference](https://iceunit.com/scripts/05-mount-vault/) |
-| `06-unmount-vault.sh` | Lock and unmount vault | Optional | `make unmount` | [Reference](https://iceunit.com/scripts/06-unmount-vault/) |
-| `08-maintenance.sh` | Periodic maintenance | Recommended | `make maintenance` | [Reference](https://iceunit.com/scripts/08-maintenance/) |
-| `99-verify-install.sh` | System health audit & `--auto-fix` | Recommended | `make verify` | [Reference](https://iceunit.com/scripts/99-verify-install/) |
-
-All scripts support `DRY_RUN=1` to preview changes and `--help` for usage information.
-
-## Workstation Scripts
-
-| Script | Purpose | Status | Run As | Docs |
-|---|---|---|---|---|
-| `05-desktop-base.sh` | Niri, Dux Shell, `greetd-tuigreet`, Portals & Fonts | **Recommended** | `make desktop` | [Reference](https://iceunit.com/workstation/05-desktop-base/) |
-| `10-niri-setup.sh` | `MacBookAir9,1` Retina 1.6x `config.kdl`, Ghostty & DMS | **Recommended** | `make niri` | [Reference](https://iceunit.com/workstation/10-niri-setup/) |
-| `00-ai-dev-workstation.sh` | AI/LLM & Dev Stack | Optional | `make ai-dev` | [Reference](https://iceunit.com/workstation/00-ai-dev-workstation/) |
-| `20-devops-tools.sh` | K8s & Terraform Stack | Optional | `make devops` | [Reference](https://iceunit.com/workstation/20-devops-tools/) |
-| `30-security-tools.sh` | Firewall & Secrets | Optional | `make security` | [Reference](https://iceunit.com/workstation/30-security-tools/) |
-| `40-dotfiles-link.sh` | Symbolic Config Links | Optional | `make dotfiles` | [Reference](https://iceunit.com/workstation/40-dotfiles-link/) |
-| `50-mise-plugins.sh` | Mise Plugin Infrastructure | Optional | `make mise-plugins` | [Reference](https://iceunit.com/workstation/50-mise-plugins/) |
+| Component | Path / Repo | Purpose |
+| :--- | :--- | :--- |
+| Static Go TUI Installer | [`installer/`](installer/) | Bubble Tea progress orchestrator, `--minimal` filter, T2 preflight, manpage and completion generator |
+| Unified Bootstrap | [`install.sh`](install.sh) | Auto-`sudo`, Go/Make bootstrap on bare TTY, binary cache, post-install health audit |
+| Core Hardware Modules | [`scripts/`](scripts/) | `mbpfan` thermal control, self-healing `BCM4377b` Wi-Fi, Ice Lake kernel/TLP/PipeWire tuning, Limine, LUKS2 vault, 40+ point verifier |
+| Workstation Modules | [`workstation/`](workstation/) | Single-batch Niri + `dux-shell` + `greetd-tuigreet`, Retina `1.6x` KDL config, AI/LLM, DevOps, UFW/SOPS, dotfiles, `mise` |
+| Mise AI Tool Plugins | [`mise-plugins/`](mise-plugins/) | ASDF/Mise version plugins for `ollama`, `claude-code`, and `droid-factory` |
+| Distribution Recipes | [`pkg/`](pkg/), [`GNUmakefile`](GNUmakefile) | FHS install contract plus AUR, Homebrew, `.deb`, `.rpm`, and Nix packaging |
+| Documentation Manual | <https://iceunit.com/> ([`iceunit.github.io`](https://github.com/sebastienrousseau/iceunit.github.io)) | Public documentation served via Cloudflare Workers |
 
 ---
 
-## Testing & Verification
+## Capabilities at a glance
+
+| Subsystem | Status | Implementation in `iceunit` |
+| :--- | :--- | :--- |
+| Wayland Compositor (Niri) | Working | `2560x1600` Retina `eDP-1` at `1.6` scale (`1600x1000` logical) + `xwayland-satellite` |
+| Desktop Shell (`dux-shell`) | Working | Material 3 dynamic theming (`matugen`), Spotlight, lock screen, notifications, OSD |
+| Login Greeter (`greetd`) | Working | `greetd-tuigreet` launching `niri-session` with `pam_gnome_keyring.so` unlock |
+| Wi-Fi (`BCM4377b` `fiji`) | Working | Self-healing firmware + `brcmfmac` `feature_disable=0x82000` + NetworkManager `iwd` |
+| Bluetooth (`BRCM4377`) | Working | `hci_bcm4377` + `bluez` service enablement |
+| Audio (Apple T2) | Working | Dual `apple_bce` / `t2bce` detection + PipeWire `48 kHz` quantum `1024` + `apple-t2-audio-config` |
+| Keyboard & Backlight | Working | `Command (⌘)` as Niri `Mod`, `hid_apple` `fnmode=1` media row, `brightnessctl` bindings |
+| Force Touch Trackpad | Working | `libinput` tap-to-click, natural scroll, disable-while-typing, clickfinger |
+| Graphics (Iris Plus G7) | Working | `i915` `enable_guc=3` GuC/HuC firmware offload + Wayland `environment.d` HiDPI |
+| Thermal & Power Profiles | Working | `mbpfan` (`APP0001:00`, `t2fanrd` guard), `thermald` RAPL-only, `tlp` + `tlp-pd` D-Bus |
+| NVMe BTRFS & Vault | Working | Automatic `/etc/fstab` `noatime,compress=zstd:1,discard=async` + optional Argon2id LUKS2 vault |
+| Suspend / Lid Close | Working | `dms` lock on lid close + `logind` deep sleep + dual `apple_bce`/`t2bce` resume service |
+| FaceTime HD Webcam | Partial | Kernel staging support varies by release |
+| Thunderbolt 3 | Limited | USB-C PD charging, USB data, and DisplayPort Alt Mode work |
+| Touch ID | Unsupported | T2 Secure Enclave has no Linux driver |
+
+---
+
+## Ecosystem comparison
+
+How `iceunit` compares to alternative ways of running Linux on `MacBookAir9,1`
+(detailed notes in [`docs/COMPARISON.md`](docs/COMPARISON.md)):
+
+| Capability | `iceunit` (CachyOS + Niri + Dux Shell) | Stock CachyOS Desktop ISO | Manual Arch + `t2linux` Wiki |
+| :--- | :--- | :--- | :--- |
+| Unattended TTY-to-desktop command | Yes (`bash install.sh`) | Partial (GUI ISO lacks T2 Wi-Fi quirks) | No (dozens of manual wiki steps) |
+| Thermal protection before heavy builds | Yes (`01-thermal-setup.sh` runs 2nd) | No (`mbpfan` unconfigured by default) | Manual |
+| Dual `apple_bce` + `t2bce` kernel support | Yes | Depends on kernel snapshot | Manual service edits |
+| Broadcom `0x82000` + `iwd` 5 GHz drop fix | Automatic | Defaults to `wpa_supplicant` | Manual modprobe & NM config |
+| TLP + D-Bus desktop power slider (`tlp-pd`) | Automatic | Conflicts with `power-profiles-daemon` | Manual |
+| Retina `1.6x` fractional Wayland config | Pre-validated KDL + Ghostty + portals | Manual display scaling | Manual |
+| Unit + Docker integration test coverage | 335+ BATS + Go unit/fuzz + Arch Docker | N/A | N/A |
+
+---
+
+## Benchmarks
+
+Measured engineering characteristics across the installer and shell pipeline
+(methodology and reproduction steps in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)):
+
+| Metric | Unbatched / Baseline | `iceunit` `v0.0.3` | Improvement |
+| :--- | :--- | :--- | :--- |
+| Installed-package verification (`pacman -Qq`) | ~45 process forks per audit | 1 fork + Bash associative array | ~45x fewer subprocesses |
+| Desktop base package transaction (`05-desktop-base.sh`) | 7 separate `pacman -S` transactions | 1 batched `pacman -S --needed` call | Single hook/initramfs pass |
+| Mirror ranking (`reflector`) on re-runs | 15-40 s network probe every run | 0 ms when `/etc/pacman.d/mirrorlist` < 24 h | Instant idempotent re-run |
+| Go TUI log capture memory (`ringLog`) | Unbounded `O(N)` line growth | Fixed 100-line ring buffer (`O(1)`) | Constant memory ceiling |
+| Idle desktop RAM after cold boot | ~1.4-1.8 GB (GNOME + GDM) | ~480-650 MB (`greetd` + Niri + `dux-shell`) | > 60% lower idle RAM on 8/16 GB Air |
+
+---
+
+## Features
+
+- **Thermal-First Execution Order**: `installer/main.go` schedules
+  `01-thermal-setup.sh` immediately after core package sync so the fanless-heatsink
+  `MacBookAir9,1` chassis is actively cooled by `mbpfan` (`55 C` low / `66 C`
+  high / `80 C` max) and RAPL-capped by `thermald` during the rest of setup.
+- **Three-Tier Self-Healing Wi-Fi**: `02-wifi-firmware.sh` supports pre-install
+  macOS EFI caching (`macos-cache`), Live USB activation (`live-iso`), and
+  unattended recovery from local backup, EFI cache, or SHA-256 verified
+  `arch-mact2` firmware, paired with `brcmfmac` `feature_disable=0x82000` and
+  `iwd`.
+- **Scrollable-Tiling Retina Desktop**: `05-desktop-base.sh` and
+  `10-niri-setup.sh` configure `greetd-tuigreet`, `niri`, `dux-shell` (`dms`),
+  `xwayland-satellite`, `1.6x` Retina scaling on `eDP-1`, Force Touch trackpad
+  gestures, `Command (⌘)` modifier bindings, and native Wayland HiDPI flags.
+- **Zero-Conflict Power & Sleep**: pairs `tlp` (`USB_AUTOSUSPEND=0` to keep the
+  T2 VHCI keyboard/trackpad alive, `PCIE_ASPM_ON_BAT=powersupersave`) with
+  `tlp-pd` for Dux Shell power profile switching and a dual `apple_bce`/`t2bce`
+  systemd suspend/resume hook.
+- **Optional Argon2id LUKS2 Code Vault**: `00-setup-vault.sh`,
+  `05-mount-vault.sh`, and `06-unmount-vault.sh` manage an encrypted BTRFS
+  loopback vault (`~/.vault.img` mounted at `~/Code`) with detached LUKS header
+  backups.
+- **40+ Point Health Verifier & Auto-Fix**: `99-verify-install.sh` checks every
+  kernel parameter, T2 module, sysctl, service, firmware file, and desktop file,
+  and repairs drift automatically with `--auto-fix`.
+
+---
+
+## Configuration
+
+### CLI Flags (`iceunit` and `install.sh`)
+
+| Flag | Description |
+| :--- | :--- |
+| `--minimal` | Run only the 7 core T2 hardware + Niri + Dux Shell + `greetd` modules |
+| `--dry-run` | Preview all commands and config writes without mutating the machine |
+| `--yes` | Non-interactive mode accepting safe defaults (enabled automatically by `install.sh`) |
+| `--completions <bash\|zsh\|fish>` | Emit shell completion script generated from the live flag table (`iceunit` binary) |
+| `--manpage` | Emit troff `iceunit(1)` manual page to stdout (`iceunit` binary) |
+| `-V`, `--version` | Print `iceunit` version and exit |
+| `-h`, `--help` | Print usage summary and exit |
+
+### Environment Variables
+
+| Variable | Default | Effect |
+| :--- | :--- | :--- |
+| `ICEUNIT_PROFILE` | `full` | Set to `minimal` to match `--minimal` |
+| `SKIP_T2_CHECK` | `0` | Set to `1` to bypass the `apple_bce` / `t2bce` `lsmod` preflight (containers/CI) |
+| `DRY_RUN` | unset | Set `DRY_RUN=1` with `make` targets to forward `--dry-run` |
+| `DOTFILES_REPO_URL` | `https://github.com/sebastienrousseau/dotfiles.git` | Target repository for `bootstrap-dotfiles.sh` |
+
+---
+
+## Examples
+
+### Preview Full Provisioning Without Touching the System
 
 ```bash
-make verify             # Run the Iceunit system health audit
-make auto-fix           # Verify and automatically repair any failed check
-make test-all           # Run all tests (Lint, BATS, Go, Docker)
-make lint               # Run ShellCheck and Go vet/fmt
-make test               # Run unit tests locally (requires bats-core)
-make test-go            # Run Go unit tests for the installer
+bash install.sh --dry-run
+```
+
+### Run Individual Hardware or Workstation Modules via `make`
+
+```bash
+make thermal DRY_RUN=1   # Preview mbpfan + thermald setup
+make wifi                # Interactive BCM4377b firmware manager
+make optimise            # Apply Ice Lake kernel cmdline, TLP, PipeWire, and BTRFS fstab tuning
+make niri                # Deploy Retina 1.6x Niri + Dux Shell + Ghostty configs
+```
+
+### Audit and Auto-Heal an Existing Installation
+
+```bash
+make verify              # Read-only 40+ check scorecard
+make auto-fix            # Re-run only the modules needed to fix failing checks
+```
+
+### Create, Unlock, and Lock the Optional LUKS2 `~/Code` Vault
+
+```bash
+make vault               # Interactive first-time LUKS2 + BTRFS vault creation
+make mount               # Unlock ~/.vault.img and mount at ~/Code
+make unmount             # Flush, unmount ~/Code, and close LUKS2 mapper
 ```
 
 ---
 
-## Contributing
+## When not to use iceunit
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for script conventions, ShellCheck requirements, and the PR process.
+- **Apple Silicon Macs (`M1` / `M2` / `M3` / `M4`)**: Apple Silicon uses
+  ARM64 Asahi Linux drivers, not Intel Ice Lake + Apple T2 `apple_bce`/`t2bce`
+  or `BCM4377b` PCIe firmware.
+- **Non-Apple x86 Laptops**: `mbpfan` `APP0001:00` paths, `hid_apple`
+  `fnmode=1`, `2560x1600` `1.6x` `eDP-1` scaling, and T2 VHCI suspend services
+  are hardware-specific to `MacBookAir9,1`.
+- **Non-Arch Distributions (Debian, Fedora, NixOS as Target Host)**: while
+  `iceunit` ships `.deb`, `.rpm`, Homebrew, and Nix packages for inspecting,
+  testing, and running CLI utilities, the provisioning modules invoke `pacman`,
+  `limine`, and Arch systemd unit names targeting CachyOS.
 
-## Licence
+---
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT License](LICENSE-MIT) at your option.
+## Development
+
+Run the complete local verification suite with one command (details in
+[`DEVELOPMENT.md`](DEVELOPMENT.md)):
+
+```bash
+make check
+```
+
+Individual targets:
+
+```bash
+make build               # Build static binary, troff manpage, and bash/zsh/fish completions
+make lint                # ShellCheck 0.12+, gofmt, go vet, README, plan, markdown, and link checks
+make test                # Run 335+ BATS unit tests
+make test-go             # Run Go TUI unit tests
+make coverage            # Enforce >= 85% statement coverage on installer/
+make fuzz                # Replay Go fuzz corpus from fuzz/*.txt (set FUZZTIME=30s to mutate)
+make install-smoke       # Test GNUmakefile DESTDIR FHS install and uninstall contract
+make repro-check         # Verify byte-for-byte reproducible static Go binary builds
+make test-docker         # Run BATS unit suite inside Arch Linux Docker container
+make test-integration    # Run privileged Arch Linux integration suite
+```
+
+---
+
+## Security
+
+- **Vulnerability Reporting**: never open a public issue for security defects.
+  Use [GitHub Private Vulnerability Reporting](https://github.com/sebastienrousseau/iceunit/security/advisories/new)
+  or email `sebastienrousseau@users.noreply.github.com` (48-hour acknowledgement
+  SLA; see [`SECURITY.md`](SECURITY.md)).
+- **Signed Commits & Tags**: all commits and tags are signed with SSH keys listed
+  in [`KEYS.asc`](KEYS.asc) (`git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.3`).
+- **Release Provenance**: every release ships `SHA256SUMS`, keyless Sigstore
+  (`cosign`) bundles, GitHub SLSA build provenance attestations, and a CycloneDX
+  1.5 JSON SBOM (`make sbom`); verification instructions live in
+  [`pkg/VERIFY.md`](pkg/VERIFY.md).
+- **Dependency Governance**: all GitHub Actions are pinned to full 40-character
+  commit SHAs and audited in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
+
+---
+
+## Documentation
+
+| Document | Contents |
+| :--- | :--- |
+| <https://iceunit.com/> | Hosted user manual and step-by-step hardware guides |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, data flow, and execution lifecycle diagrams |
+| [`docs/POLICIES.md`](docs/POLICIES.md) | `0.0.1` release versioning, toolchain policy, and config backup rules |
+| [`docs/MIGRATION.md`](docs/MIGRATION.md) | Upgrading from GNOME (`<= v0.0.2`) or manual `t2linux` setups |
+| [`docs/COMPARISON.md`](docs/COMPARISON.md) | Feature and ergonomic comparison against alternative T2 Linux paths |
+| [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Subprocess batching, memory, and cold-boot resource measurements |
+| [`docs/packaging.md`](docs/packaging.md) | `GNUmakefile` FHS layout and AUR, Homebrew, deb, rpm, and Nix recipes |
+| [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) | Complete runtime, dev, and SHA-pinned CI dependency inventory |
+| [`docs/IMPLEMENTATION-PLAN.md`](docs/IMPLEMENTATION-PLAN.md) | Current architectural audit, roadmap, decisions, and risk register |
+| [`docs/adr/`](docs/adr/) | Architectural Decision Records (Niri + Dux Shell, T2 bridge + `iwd`) |
+
+---
+
+## Stability guarantees
+
+- **Versioning (`0.0.1` Increments)**: releases increment by `0.0.1`
+  (`v0.0.2` -> `v0.0.3` -> `v0.0.4`), reaching `v0.1.0` only after `v0.0.999`
+  ([`docs/POLICIES.md`](docs/POLICIES.md)).
+- **Idempotence & Backups**: every provisioning script is safe to re-run;
+  pre-existing non-Iceunit configuration files (`/etc/fstab`, `/etc/mbpfan.conf`,
+  `~/.config/niri/config.kdl`) are backed up with `.bak` suffixes before update.
+- **CLI & Exit-Code Stability**: `--minimal`, `--dry-run`, `--yes`, `--version`,
+  `--help`, `--manpage`, `--completions`, and `GNUmakefile` FHS variables
+  (`PREFIX`, `DESTDIR`, `BINDIR`, `MANDIR`) remain backwards-compatible across
+  `v0.0.x` releases unless accompanied by a migration entry in
+  [`docs/MIGRATION.md`](docs/MIGRATION.md).
+
+---
+
+## License
+
+Licensed under either of
+
+- [Apache License, Version 2.0](LICENSE-APACHE) (`Apache-2.0`)
+- [MIT License](LICENSE-MIT) (`MIT`)
+
+at your option. Unless you explicitly state otherwise, any contribution
+intentionally submitted for inclusion in `iceunit` by you, as defined in the
+Apache-2.0 license, shall be dual-licensed as above, without any additional
+terms or conditions.

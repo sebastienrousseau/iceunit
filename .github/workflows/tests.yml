@@ -1,98 +1,213 @@
-name: Tests
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
 
-permissions:
-  contents: read
+name: Tests
 
 on:
   push:
-    paths:
-      - 'scripts/*.sh'
-      - 'workstation/*.sh'
-      - 'mise-plugins/*/bin/*'
-      - 'installer/**'
-      - 'tests/**'
+    branches: [main]
   pull_request:
-    paths:
-      - 'scripts/*.sh'
-      - 'workstation/*.sh'
-      - 'mise-plugins/*/bin/*'
-      - 'installer/**'
-      - 'tests/**'
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * 1'
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  shellcheck:
-    name: ShellCheck
-    runs-on: ubuntu-latest
+  lint:
+    name: Lint, Standards & Markdown
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - name: ShellCheck
-        uses: ludeeus/action-shellcheck@2.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          scandir: './scripts ./workstation ./mise-plugins'
-          additional_files: ''
-          format: gcc
-          severity: warning
-        env:
-          SHELLCHECK_OPTS: '-x'
+          persist-credentials: false
+          show-progress: false
 
-  go-tests:
-    name: Go Unit Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: installer/go.mod
           cache-dependency-path: installer/go.sum
-      - name: Vet
-        run: cd installer && go vet ./...
-      - name: Test
-        run: cd installer && go test ./... -v
 
-  gitleaks:
-    name: Secret Scanning
-    runs-on: ubuntu-latest
+      - name: Run ShellCheck, gofmt, go vet, markdownlint, README, plan, and link-check
+        run: make lint
+
+      - name: Validate devcontainer JSON configuration
+        run: python3 -c 'import json; doc = json.load(open(".devcontainer/devcontainer.json")); assert "image" in doc'
+
+  go-tests:
+    name: Go Tests (${{ matrix.os }}, ${{ matrix.go-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+        go-version: ['go.mod', 'stable']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Set up Go (go.mod floor)
+        if: matrix.go-version == 'go.mod'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+
+      - name: Set up Go (latest stable)
+        if: matrix.go-version == 'stable'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache-dependency-path: installer/go.sum
+
+      - name: Go unit tests and fuzz corpus replay
+        run: |
+          make test-go
+          make fuzz
+
+      - name: Coverage gate (>= 85%), install snippet smoke, and reproducible build check
+        if: matrix.os == 'ubuntu-24.04' && matrix.go-version == 'go.mod'
+        run: |
+          make coverage
+          make -f GNUmakefile install-smoke
+          make -f GNUmakefile repro-check
+          SKIP_T2_CHECK=1 bash install.sh --minimal --dry-run
+
+      - name: Upload Go coverage profile
+        if: matrix.os == 'ubuntu-24.04' && matrix.go-version == 'go.mod'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-coverage
+          path: installer/coverage.out
+          retention-days: 7
+
+  security-audit:
+    name: Secret & Advisory Audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+          persist-credentials: false
+          show-progress: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache-dependency-path: installer/go.sum
+
+      - name: Verify and run Gitleaks history scan
+        run: |
+          set -euo pipefail
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${asset}"
+          curl --fail --silent --show-error --location --retry 3 -o "${RUNNER_TEMP}/${asset}" "${url}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum --check --strict -
+          tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}" gitleaks
+          "${RUNNER_TEMP}/gitleaks" git . --redact --verbose --exit-code 1 --log-opts="--all"
+
+      - name: Run govulncheck on Go installer
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOTOOLCHAIN: auto
+        run: go -C installer run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+      - name: Run npm audit on VitePress docs lockfile
+        run: npm audit --audit-level=moderate
+
+  docs-build:
+    name: VitePress Manual Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Build VitePress documentation site
+        run: |
+          npm ci
+          npm run docs:build
 
   unit-tests:
-    name: Unit Tests
+    name: BATS Unit Tests (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
 
-      - name: Install bats-core
-        run: |
-          git clone --depth 1 https://github.com/bats-core/bats-core.git /tmp/bats-core
-          sudo /tmp/bats-core/install.sh /usr/local
+      - name: Install bats-core (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
 
-      - name: Run tests
+      - name: Install bats-core (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: command -v bats >/dev/null 2>&1 || brew install bats-core
+
+      - name: Run BATS unit tests
         run: bats tests/*.bats
 
   unit-tests-docker:
-    name: Unit Tests (Arch Linux)
-    runs-on: ubuntu-latest
+    name: Unit Tests (Arch Linux Container)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - name: Build unit test image
-        run: docker build -f tests/Dockerfile.unit -t cachyos-unit-tests .
-      - name: Run unit tests
-        run: docker run --rm cachyos-unit-tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Build and run Arch Linux unit test image
+        run: |
+          docker build -f tests/Dockerfile.unit -t cachyos-unit-tests .
+          docker run --rm cachyos-unit-tests
 
   integration-tests:
-    name: Integration Tests
-    runs-on: ubuntu-latest
+    name: Integration Tests (Arch Linux Container)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - name: Build integration test image
-        run: docker build -f tests/Dockerfile.integration -t cachyos-integration-tests .
-      - name: Run integration tests
-        run: docker run --rm --privileged cachyos-integration-tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Build and run Arch Linux integration test image
+        run: |
+          docker build -f tests/Dockerfile.integration -t cachyos-integration-tests .
+          docker run --rm --privileged cachyos-integration-tests

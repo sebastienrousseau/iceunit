@@ -2,7 +2,7 @@
 
 ## Architecture
 
-```
+```text
 tests/
   test_helper.bash          # Thin loader — sources all helpers + contracts
   helpers/

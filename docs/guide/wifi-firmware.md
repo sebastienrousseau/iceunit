@@ -67,7 +67,7 @@ nmcli device wifi list
 ```
 
 Expected kernel log output (no errors):
-```
+```text
 brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac4377b3-pcie.apple,fiji
 brcmfmac 0000:01:00.0: Direct firmware load for brcm/... succeeded
 ```

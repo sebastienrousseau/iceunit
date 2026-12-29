@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+name: Feature Request
+description: Propose a hardware optimisation, workstation module enhancement, or packaging target.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What MacBookAir9,1 or CachyOS workflow gap does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the script, configuration, or CLI behaviour you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Acceptance & Verification
+      description: How can this be tested idempotently under `--dry-run`, BATS, and `99-verify-install.sh`?
+    validations:
+      required: false

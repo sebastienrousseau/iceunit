@@ -89,7 +89,7 @@ This increases the audio buffer to prevent xruns (crackling/pops) on the `apple-
 The script displays recommended mount options for `/etc/fstab` but does **not** edit fstab automatically (too risky). It applies `noatime` live via `mount -o remount`.
 
 Recommended fstab options:
-```
+```text
 noatime,compress=zstd:1,space_cache=v2,discard=async
 ```
 

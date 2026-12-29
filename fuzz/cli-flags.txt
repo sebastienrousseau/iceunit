@@ -1,0 +1,13 @@
+--help
+-h
+--version
+-V
+--manpage
+--completions bash
+--completions zsh
+--completions fish
+--completions=bash
+--completions=invalid
+--completions
+--yes --minimal --dry-run
+--dry-run

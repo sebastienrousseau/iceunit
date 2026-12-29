@@ -628,7 +628,7 @@ func TestExecuteTaskSuccess(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -638,7 +638,7 @@ func TestExecuteTaskSuccess(t *testing.T) {
 	task := Task{
 		Category: "Test OK",
 		Software: "test-ok",
-		Path:     "installer/testdata/test-ok.sh",
+		Path:     "installer/testdata-exec/test-ok.sh",
 		Weight:   1.0,
 	}
 
@@ -659,7 +659,7 @@ func TestExecuteTaskFailure(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -669,7 +669,7 @@ func TestExecuteTaskFailure(t *testing.T) {
 	task := Task{
 		Category: "Test Fail",
 		Software: "test-fail",
-		Path:     "installer/testdata/test-fail.sh",
+		Path:     "installer/testdata-exec/test-fail.sh",
 		Weight:   1.0,
 	}
 
@@ -693,7 +693,7 @@ func TestExecuteTaskScriptNotFound(t *testing.T) {
 	task := Task{
 		Category: "Missing",
 		Software: "nonexistent",
-		Path:     "installer/testdata/does-not-exist-12345.sh",
+		Path:     "installer/testdata-exec/does-not-exist-12345.sh",
 		Weight:   1.0,
 	}
 
@@ -714,7 +714,7 @@ func TestExecuteTaskWithPacmanOutput(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -725,7 +725,7 @@ func TestExecuteTaskWithPacmanOutput(t *testing.T) {
 	task := Task{
 		Category: "Pacman Test",
 		Software: "pkg-test",
-		Path:     "installer/testdata/test-pacman.sh",
+		Path:     "installer/testdata-exec/test-pacman.sh",
 		Weight:   1.0,
 	}
 
@@ -746,7 +746,7 @@ func TestExecuteTaskWithErrorLines(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -757,7 +757,7 @@ func TestExecuteTaskWithErrorLines(t *testing.T) {
 	task := Task{
 		Category: "Multi Error",
 		Software: "err-test",
-		Path:     "installer/testdata/test-multi-error.sh",
+		Path:     "installer/testdata-exec/test-multi-error.sh",
 		Weight:   1.0,
 	}
 
@@ -779,7 +779,7 @@ func TestExecuteTaskEmptyOutput(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -790,7 +790,7 @@ func TestExecuteTaskEmptyOutput(t *testing.T) {
 	task := Task{
 		Category: "Empty Fail",
 		Software: "empty-fail",
-		Path:     "installer/testdata/test-empty-fail.sh",
+		Path:     "installer/testdata-exec/test-empty-fail.sh",
 		Weight:   1.0,
 	}
 
@@ -808,7 +808,7 @@ func TestExecuteTaskStartError(t *testing.T) {
 		t.Skip("Cannot resolve project root")
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -819,7 +819,7 @@ func TestExecuteTaskStartError(t *testing.T) {
 	task := Task{
 		Category: "Start Error",
 		Software: "start-err",
-		Path:     "installer/testdata/test-start-err.sh",
+		Path:     "installer/testdata-exec/test-start-err.sh",
 		Weight:   1.0,
 	}
 
@@ -842,7 +842,7 @@ func TestExecuteTaskWithNoErrorKeyword(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -853,7 +853,7 @@ func TestExecuteTaskWithNoErrorKeyword(t *testing.T) {
 	task := Task{
 		Category: "No Keyword",
 		Software: "no-err-keyword",
-		Path:     "installer/testdata/test-no-keyword.sh",
+		Path:     "installer/testdata-exec/test-no-keyword.sh",
 		Weight:   1.0,
 	}
 

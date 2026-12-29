@@ -18,7 +18,7 @@ The script will ask for:
 - **LUKS2 passphrase** — choose a strong one; this encrypts everything in the vault
 
 What it creates:
-```
+```text
 ~/.vault.img          ← encrypted container (BTRFS inside LUKS2)
 ~/Code/               ← mount point (empty when vault is locked)
 ```

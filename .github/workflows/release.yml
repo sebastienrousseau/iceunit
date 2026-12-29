@@ -1,0 +1,198 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+# Build static multi-arch archives, CycloneDX SBOM, Sigstore keyless signature,
+# and GitHub SLSA build provenance, then publish a REPO-STANDARD section 4
+# release page ("iceunit <VERSION>", no leading v, zero em dashes).
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, package, and validate release page without publishing"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      CGO_ENABLED: '0'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          show-progress: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+
+      - name: Resolve and validate release version
+        id: meta
+        run: |
+          set -euo pipefail
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            ver="$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' CHANGELOG.md | head -1)"
+            tag="v${ver}"
+          else
+            tag="${GITHUB_REF_NAME}"
+            [[ "${tag}" =~ ^v0\.[0-9]+\.[0-9]+$ ]]
+            ver="${tag#v}"
+            git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
+            grep -q "^## \[${ver}\]" CHANGELOG.md
+          fi
+          test -f "docs/releases/${tag}.md"
+          if grep -q $'\xe2\x80\x94' "docs/releases/${tag}.md"; then
+            echo "::error::docs/releases/${tag}.md contains a forbidden em dash"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${ver}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run quality, fuzz, and reproducibility checks
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          make lint
+          make test-go
+          make fuzz
+          make -f GNUmakefile repro-check VERSION="${VERSION}"
+
+      - name: Build static multi-arch archives, manpage, completions, and SBOM
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          make -f GNUmakefile build-man build-completions VERSION="${VERSION}"
+
+          for target in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64"; do
+            read -r goos goarch <<< "${target}"
+            stem="iceunit-${VERSION}-${goos}-${goarch}"
+            stage="build/release/${stem}"
+            rm -rf "${stage}"
+            mkdir -p "${stage}/bin" "${stage}/share/man/man1" "${stage}/share/completions"
+
+            GOOS="${goos}" GOARCH="${goarch}" CGO_ENABLED=0 \
+              go -C installer build -trimpath -buildvcs=false \
+              -ldflags="-s -w -buildid= -X main.version=${VERSION}" \
+              -o "../${stage}/bin/iceunit" .
+
+            cp GNUmakefile Makefile install.sh bootstrap-dotfiles.sh "${stage}/"
+            cp LICENSE LICENSE-APACHE LICENSE-MIT README.md CHANGELOG.md "${stage}/"
+            cp -R scripts workstation mise-plugins "${stage}/"
+            cp build/man/man1/iceunit.1 "${stage}/share/man/man1/iceunit.1"
+            cp build/completions/* "${stage}/share/completions/"
+
+            tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner \
+              -C build/release -czf "dist/${stem}.tar.gz" "${stem}"
+          done
+
+          python3 tools/sbom_gen.py --version "${VERSION}" --output "dist/iceunit-${VERSION}.cdx.json"
+          cp pkg/aur/PKGBUILD dist/PKGBUILD
+          cp pkg/aur/.SRCINFO dist/SRCINFO
+          cp pkg/brew/iceunit.rb dist/iceunit.rb
+          cp pkg/rpm/iceunit.spec dist/iceunit.spec
+          cp pkg/nix/package.nix dist/iceunit.nix
+          (cd dist && sha256sum -- * > SHA256SUMS)
+
+      - name: Dry-run release page composition and upload artefacts
+        if: env.DRY_RUN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          python3 tools/release_page.py \
+            --name iceunit \
+            --repo "${GITHUB_REPOSITORY}" \
+            --tag "${TAG}" \
+            --target "${GITHUB_SHA}" \
+            dist/*
+
+      - name: Upload dry-run release artefacts
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dry-run-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install cosign for keyless Sigstore signing
+        if: env.DRY_RUN != 'true'
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: Keyless Sigstore sign SHA256SUMS
+        if: env.DRY_RUN != 'true'
+        run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+
+      - name: Attest SLSA build provenance
+        id: attest
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Stage SLSA provenance bundle into dist
+        if: env.DRY_RUN != 'true'
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          test -s "${BUNDLE}"
+          cp "${BUNDLE}" dist/SHA256SUMS.intoto.jsonl
+
+      - name: Publish GitHub Release and post-publish compliance audit
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          title="iceunit ${VERSION}"
+          notes="${RUNNER_TEMP}/release-notes.md"
+          python3 tools/release_page.py \
+            --name iceunit \
+            --repo "${GITHUB_REPOSITORY}" \
+            --tag "${TAG}" \
+            --output "${notes}" \
+            dist/*
+
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "${title}" --notes-file "${notes}"
+          else
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${title}" --notes-file "${notes}"
+          fi
+          gh release upload "${TAG}" dist/* --clobber --repo "${GITHUB_REPOSITORY}"
+
+          # Post-publish audit: strict title without leading v, zero em dashes, all 5 sections present
+          actual_title="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json name --jq .name)"
+          actual_body="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)"
+          test "${actual_title}" = "${title}"
+          if printf '%s\n%s' "${actual_title}" "${actual_body}" | grep -q $'\xe2\x80\x94'; then
+            echo "::error::Published release contains a forbidden em dash"
+            exit 1
+          fi
+          grep -q '^## Highlights ⭐️' <<< "${actual_body}"
+          grep -q '^## Checksums' <<< "${actual_body}"
+          grep -q '^\*\*Full Changelog\*\*' <<< "${actual_body}"

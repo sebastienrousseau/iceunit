@@ -9,7 +9,7 @@ verifiedOn: 2026-04-01
 
 The reference system uses **Limine 10.8.2** as the primary bootloader. Limine is installed to the EFI System Partition at `/boot/EFI/limine/`, and its entry is registered with the system firmware.
 
-```
+```text
 EFI boot order (efibootmgr output)
 BootCurrent: 0001
 BootOrder: 0001,0080,0000

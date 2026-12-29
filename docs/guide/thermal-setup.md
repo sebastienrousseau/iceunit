@@ -13,7 +13,7 @@ Without intervention, the MacBook Air 2020 CPU can sustain **97–100°C** at ne
 
 The default `thermald` configuration expects the fan to be at the traditional `applesmc` platform sysfs path. On the MacBook Air 2020 running kernel 6.19.x-cachyos, the fan is instead exposed via the **ACPI `APP0001:00` device**:
 
-```
+```text
 /sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/device:1c/APP0001:00/
 ```
 
