@@ -56,6 +56,30 @@ require_root() {
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
+# ── Pre-batch all missing desktop packages in a single pacman transaction ────
+batch_install_all_desktop_pkgs() {
+    local all_pkgs=(
+        niri dux-shell xwayland-satellite xorg-xwayland greetd greetd-tuigreet
+        xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+        gnome-keyring libsecret wl-clipboard cliphist wtype brightnessctl
+        matugen cava qt6-multimedia-ffmpeg qt6ct networkmanager iwd
+        pipewire pipewire-pulse wireplumber xdg-user-dirs
+        noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation ttf-jetbrains-mono-nerd
+        fwupd intel-ucode pacman-contrib bluez bluez-utils
+    )
+    if pacman -Qq "${all_pkgs[@]}" >/dev/null 2>&1; then
+        return 0
+    fi
+    local missing=()
+    for pkg in "${all_pkgs[@]}"; do
+        pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        header "Batch Provisioning Desktop Packages (${#missing[@]} missing)"
+        dryrun pacman -S --needed --noconfirm "${missing[@]}"
+    fi
+}
+
 # ── 1. Niri + Dux Shell + Wayland Stack ──────────────────────────────────────
 install_desktop() {
     header "Desktop Environment (Niri + Dux Shell)"
@@ -81,19 +105,18 @@ install_desktop() {
         qt6-multimedia-ffmpeg
         qt6ct
     )
-    local missing=()
+    if pacman -Qq "${de_pkgs[@]}" >/dev/null 2>&1; then
+        success "Niri, Dux Shell, and Wayland components already installed"
+        mark_skipped "desktop-environment"
+        return
+    fi
 
+    local missing=()
     for pkg in "${de_pkgs[@]}"; do
         if ! pacman -Qq "$pkg" >/dev/null 2>&1; then
             missing+=("$pkg")
         fi
     done
-
-    if [[ ${#missing[@]} -eq 0 ]]; then
-        success "Niri, Dux Shell, and Wayland components already installed"
-        mark_skipped "desktop-environment"
-        return
-    fi
 
     info "Installing Niri + Dux Shell stack: ${missing[*]}"
     dryrun pacman -S --needed --noconfirm "${missing[@]}"
@@ -437,6 +460,7 @@ main() {
         esac
     done
     require_root
+    batch_install_all_desktop_pkgs
     install_desktop
     setup_networkmanager
     setup_audio

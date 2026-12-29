@@ -350,8 +350,17 @@ interactive() {
 }
 
 if [[ "${1:-}" == "--yes" ]] || [[ "$ASSUME_YES" == "true" ]]; then
-    # In non-interactive mode, we default to status check
     show_status
+    if [[ $EUID -eq 0 ]] || $DRY_RUN; then
+        if command -v limine-entry-tool &>/dev/null; then
+            info "Syncing Limine boot entries with /etc/kernel/cmdline..."
+            dryrun limine-entry-tool || warn "limine-entry-tool returned non-zero"
+        fi
+        if pacman -Qq limine-snapper-sync &>/dev/null; then
+            info "Enabling automatic BTRFS snapshot boot entries (limine-snapper-sync.timer)..."
+            dryrun systemctl enable --now limine-snapper-sync.timer 2>/dev/null || true
+        fi
+    fi
     exit 0
 fi
 

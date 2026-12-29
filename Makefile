@@ -1,6 +1,6 @@
-.PHONY: help install bootstrap lint test test-go test-docker test-integration \
+.PHONY: help install install-minimal bootstrap lint test test-go test-docker test-integration \
        test-all verify docs docs-build docs-preview clean \
-       init vault thermal wifi optimise bootloader mount unmount apps maintenance \
+       init vault thermal wifi wifi-macos wifi-live optimise bootloader mount unmount apps maintenance \
        backup auto-fix \
        desktop ai-dev niri devops security dotfiles mise-plugins
 
@@ -21,8 +21,11 @@ help: ## Show this help
 
 # ── Install ──────────────────────────────────────────────────────────────────
 
-install: ## Run the interactive Go-based installer (supports DRY_RUN=1)
-	./install.sh $(FLAGS)
+install: ## Run the interactive Iceunit installer — full workstation (supports DRY_RUN=1)
+	bash ./install.sh $(FLAGS)
+
+install-minimal: ## Install core T2 hardware fixes, Niri, Dux Shell & greetd only
+	bash ./install.sh --minimal $(FLAGS)
 
 bootstrap: ## Bootstrap dotfiles from remote repo
 	./bootstrap-dotfiles.sh
@@ -40,6 +43,12 @@ thermal: ## Fix fan/thermal control (01-thermal-setup.sh)
 
 wifi: ## Manage Wi-Fi/BT firmware (02-wifi-firmware.sh)
 	bash scripts/02-wifi-firmware.sh $(FLAGS)
+
+wifi-macos: ## Cache Broadcom Wi-Fi/BT firmware to EFI from macOS before booting USB
+	bash scripts/02-wifi-firmware.sh macos-cache $(FLAGS)
+
+wifi-live: ## Activate Broadcom Wi-Fi + iwd inside the CachyOS Live USB
+	sudo bash scripts/02-wifi-firmware.sh live-iso $(FLAGS)
 
 optimise: ## Apply system optimisations (03-optimise.sh)
 	sudo bash scripts/03-optimise.sh $(FLAGS)

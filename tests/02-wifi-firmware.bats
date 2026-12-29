@@ -114,6 +114,22 @@ teardown() {
     grep -q "wifi.backend=iwd" "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf"
 }
 
+@test "usage: includes live-iso and macos-cache subcommands" {
+    run usage
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"live-iso"* ]]
+    [[ "$output" == *"macos-cache"* ]]
+}
+
+@test "macos-cache: downloads and caches firmware in dry-run mode" {
+    DRY_RUN=true
+    run cache_firmware_macos
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Firmware cached to EFI"* ]]
+}
+
 # ── backup_firmware ──────────────────────────────────────────────────────────
 
 @test "backup: creates backup directory and manifest" {

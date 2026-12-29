@@ -52,18 +52,18 @@ APPS=(
     "nautilus"
 )
 
-# Identify which packages are actually missing
+# Single-fork fast check: pacman -Qq exits 0 only when all listed apps exist
+if pacman -Qq "${APPS[@]}" >/dev/null 2>&1; then
+    success "All standard applications are already installed."
+    exit 0
+fi
+
 MISSING_APPS=()
 for app in "${APPS[@]}"; do
     if ! pacman -Qq "$app" >/dev/null 2>&1; then
         MISSING_APPS+=("$app")
     fi
 done
-
-if [ ${#MISSING_APPS[@]} -eq 0 ]; then
-    success "All standard applications are already installed."
-    exit 0
-fi
 
 info "Missing ${#MISSING_APPS[@]} applications. Synchronizing..."
 

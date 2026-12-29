@@ -128,6 +128,16 @@ teardown() {
     assert_mock_called_with dms "setup"
 }
 
+@test "wayland polish: writes environment.d Wayland drop-in and Retina Ghostty config" {
+    run configure_wayland_Polish
+
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_HOME}/.config/environment.d/10-iceunit-wayland.conf" ]
+    grep -q "ELECTRON_OZONE_PLATFORM_HINT=auto" "${TEST_HOME}/.config/environment.d/10-iceunit-wayland.conf"
+    [ -f "${TEST_HOME}/.config/ghostty/config" ]
+    grep -q "JetBrainsMono Nerd Font" "${TEST_HOME}/.config/ghostty/config"
+}
+
 # ── validate_setup ───────────────────────────────────────────────────────────
 
 @test "validate setup: runs niri validate when niri binary present" {

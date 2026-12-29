@@ -59,8 +59,14 @@ if findmnt -rno TARGET "$MOUNT_POINT" &>/dev/null; then
     exit 0
 fi
 
-# Check vault image exists
-[[ -f "$VAULT_IMG" ]] || error "Vault image not found at ${VAULT_IMG}. Run 00-setup-vault.sh first."
+# Check vault image exists (skip cleanly in unattended --yes installer runs)
+if [[ ! -f "$VAULT_IMG" ]]; then
+    if [[ "$ASSUME_YES" == "true" ]]; then
+        info "No vault image at ${VAULT_IMG} — skipping optional vault mount (create anytime with: make vault)"
+        exit 0
+    fi
+    error "Vault image not found at ${VAULT_IMG}. Run 00-setup-vault.sh first."
+fi
 
 # Open LUKS container if not already open
 if [[ ! -e "/dev/mapper/$MAPPER_NAME" ]]; then

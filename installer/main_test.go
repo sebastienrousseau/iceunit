@@ -72,6 +72,39 @@ func TestTaskListCompleteness(t *testing.T) {
 	}
 }
 
+func TestThermalRunsImmediatelyAfterInit(t *testing.T) {
+	m := newModel()
+	if len(m.tasks) < 2 {
+		t.Fatalf("Expected at least 2 tasks, got %d", len(m.tasks))
+	}
+	if m.tasks[0].Path != "scripts/00-system-init.sh" {
+		t.Errorf("Expected task 0 to be 00-system-init.sh, got %s", m.tasks[0].Path)
+	}
+	if m.tasks[1].Path != "scripts/01-thermal-setup.sh" {
+		t.Errorf("Expected task 1 to be 01-thermal-setup.sh for immediate thermal safety, got %s", m.tasks[1].Path)
+	}
+}
+
+func TestMinimalProfileFiltersTasks(t *testing.T) {
+	t.Setenv("ICEUNIT_PROFILE", "minimal")
+	m := newModel()
+	if len(m.tasks) != 7 {
+		t.Errorf("Expected 7 core tasks in minimal profile, got %d", len(m.tasks))
+	}
+	for _, task := range m.tasks {
+		if !task.CoreOnly {
+			t.Errorf("Non-core task %q included in minimal profile", task.Path)
+		}
+	}
+}
+
+func TestScriptArgsStripsMinimalFlag(t *testing.T) {
+	got := scriptArgs([]string{"--yes", "--minimal", "--dry-run"})
+	if len(got) != 2 || got[0] != "--yes" || got[1] != "--dry-run" {
+		t.Errorf("Expected [--yes --dry-run], got %v", got)
+	}
+}
+
 func TestTaskFields(t *testing.T) {
 	m := newModel()
 	for i, task := range m.tasks {

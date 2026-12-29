@@ -174,20 +174,41 @@ optimise_btrfs() {
 
     info "Recommended BTRFS mount options for NVMe on MacBook Air 2020:"
     echo "  UUID=${uuid}  /  btrfs  rw,noatime,compress=zstd:1,space_cache=v2,discard=async,subvol=/@  0 0"
-    warn "Automatic fstab editing is risky. Showing required changes instead."
-    mark_skipped "btrfs-fstab (manual step required)"
+
+    if [[ "$ASSUME_YES" == "true" ]] && [[ -f "$fstab" ]]; then
+        info "Auto-applying BTRFS mount options (noatime,compress=zstd:1,space_cache=v2,discard=async) to ${fstab}..."
+        if ! $DRY_RUN; then
+            cp "$fstab" "${fstab}.bak"
+            awk '
+                $1 !~ /^#/ && $3 == "btrfs" {
+                    opts = $4
+                    if (opts !~ /(^|,)noatime(,|$)/)       opts = opts ",noatime"
+                    if (opts !~ /(^|,)compress=/)          opts = opts ",compress=zstd:1"
+                    if (opts !~ /(^|,)space_cache=/)       opts = opts ",space_cache=v2"
+                    if (opts !~ /(^|,)discard=/)           opts = opts ",discard=async"
+                    $4 = opts
+                }
+                { print }
+            ' "${fstab}.bak" > "$fstab"
+            success "Updated BTRFS entries in ${fstab} (backup at ${fstab}.bak)"
+        else
+            echo "[DRY-RUN] update btrfs options in $fstab"
+        fi
+        mark_applied "btrfs-fstab"
+    else
+        warn "Run with --yes to update ${fstab} automatically, or edit /etc/fstab manually."
+        mark_skipped "btrfs-fstab (manual step required)"
+    fi
 
     info "Applying live BTRFS optimisations..."
     if ! $DRY_RUN; then
-        if mount -o remount,noatime / 2>/dev/null; then
-            success "noatime applied live"
+        if mount -o remount,noatime,compress=zstd:1,discard=async / 2>/dev/null || mount -o remount,noatime / 2>/dev/null; then
+            success "BTRFS mount options applied live"
         else
             warn "Could not remount"
         fi
-        btrfs filesystem defragment -r /home &>/dev/null &
     else
-        echo "[DRY-RUN] mount -o remount,noatime /"
-        echo "[DRY-RUN] btrfs filesystem defragment -r /home"
+        echo "[DRY-RUN] mount -o remount,noatime,compress=zstd:1,discard=async /"
     fi
 }
 

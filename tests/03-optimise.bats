@@ -138,6 +138,19 @@ teardown() {
     [[ "$output" == *"compress=zstd:1"* ]]
 }
 
+@test "btrfs: auto-updates fstab btrfs options and creates .bak when ASSUME_YES=true" {
+    echo "UUID=x / btrfs rw,subvol=/@ 0 0" > "${TEST_TEMP}/etc/fstab"
+    ASSUME_YES=true
+
+    run optimise_btrfs
+
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP}/etc/fstab.bak" ]
+    grep -q "noatime" "${TEST_TEMP}/etc/fstab"
+    grep -q "compress=zstd:1" "${TEST_TEMP}/etc/fstab"
+    grep -q "discard=async" "${TEST_TEMP}/etc/fstab"
+}
+
 @test "btrfs: uses auto-detected UUID" {
     echo "UUID=x / btrfs rw 0 0" > "${TEST_TEMP}/etc/fstab"
 

@@ -280,7 +280,52 @@ setup_dms_service() {
     fi
 }
 
-# ── 4. Ownership & KDL Validation ────────────────────────────────────────────
+# ── 4. Wayland HiDPI Environment & Ghostty Retina Defaults ───────────────────
+configure_wayland_Polish() {
+    header "Wayland HiDPI Environment & Ghostty Retina Config"
+    resolve_target_user
+
+    local env_dir="${REAL_HOME}/.config/environment.d"
+    local env_file="${env_dir}/10-iceunit-wayland.conf"
+    dryrun mkdir -p "$env_dir"
+
+    if [[ ! -f "$env_file" ]] || $FORCE; then
+        dryrun tee "$env_file" > /dev/null << 'EOF'
+# Iceunit Wayland HiDPI & Theme Environment (Niri + Dux Shell)
+ELECTRON_OZONE_PLATFORM_HINT=auto
+MOZ_ENABLE_WAYLAND=1
+QT_QPA_PLATFORM=wayland;xcb
+QT_QPA_PLATFORMTHEME=qt6ct
+QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+XDG_CURRENT_DESKTOP=niri
+XDG_SESSION_TYPE=wayland
+EOF
+        success "Wrote Wayland HiDPI environment (${env_file})"
+    else
+        skip "Wayland environment drop-in already exists"
+    fi
+
+    local ghostty_dir="${REAL_HOME}/.config/ghostty"
+    local ghostty_conf="${ghostty_dir}/config"
+    if [[ ! -f "$ghostty_conf" ]] || $FORCE; then
+        dryrun mkdir -p "$ghostty_dir"
+        dryrun tee "$ghostty_conf" > /dev/null << 'EOF'
+# Iceunit Ghostty Configuration — MacBook Air 2020 Retina (Niri + Dux Shell)
+font-family = JetBrainsMono Nerd Font
+font-size = 13
+window-decoration = false
+window-padding-x = 10
+window-padding-y = 8
+copy-on-select = clipboard
+confirm-close-surface = false
+EOF
+        success "Wrote Retina Ghostty defaults (${ghostty_conf})"
+    else
+        skip "Ghostty config already exists — preserving user customisations"
+    fi
+}
+
+# ── 5. Ownership & KDL Validation ────────────────────────────────────────────
 validate_setup() {
     header "Permissions & Validation"
     resolve_target_user
@@ -289,6 +334,8 @@ validate_setup() {
         chown -R "${REAL_USER}:${REAL_USER}" \
             "${REAL_HOME}/.config/niri" \
             "${REAL_HOME}/.config/systemd" \
+            "${REAL_HOME}/.config/environment.d" \
+            "${REAL_HOME}/.config/ghostty" \
             "${REAL_HOME}/Pictures" 2>/dev/null || true
         success "Ownership set to ${REAL_USER}"
     fi
@@ -319,6 +366,7 @@ main() {
     configure_niri_outputs
     configure_niri_config
     setup_dms_service
+    configure_wayland_Polish
     validate_setup
 }
 

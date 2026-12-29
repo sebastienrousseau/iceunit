@@ -26,6 +26,15 @@ teardown() {
 
 # ── system_upgrade ────────────────────────────────────────────────────────────
 
+@test "system upgrade: skips redundant upgrade during unattended --yes installer run" {
+    UNATTENDED_INSTALL=true
+
+    run system_upgrade
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"already synced"* ]]
+}
+
 @test "system upgrade: calls paru when available" {
     mock_command paru 0
 

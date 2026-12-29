@@ -22,9 +22,10 @@
 set -Eeuo pipefail
 
 DRY_RUN=false
+UNATTENDED_INSTALL=false
 for arg in "$@"; do
     [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
-    [[ "$arg" == "--yes" ]] && continue
+    [[ "$arg" == "--yes" ]] && UNATTENDED_INSTALL=true
     [[ "$arg" == "--help" || "$arg" == "-h" ]] && {
         echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
         echo "Periodic maintenance for MacBook Air 2020 on CachyOS."
@@ -65,6 +66,12 @@ require_root() {
 # ── 1. System Upgrade ────────────────────────────────────────────────────────
 system_upgrade() {
     header "System Upgrade"
+
+    if $UNATTENDED_INSTALL; then
+        skip "Unattended installer run — packages already synced in phase 00"
+        mark_skipped "system-upgrade"
+        return
+    fi
 
     # Skip ranking if mirrorlist was refreshed within the last 24 hours
     local _mirrorlist="/etc/pacman.d/mirrorlist"

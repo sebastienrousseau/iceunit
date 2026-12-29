@@ -23,6 +23,7 @@ type Task struct {
 	Software string
 	Path     string
 	Weight   float64 // Relative duration weight for progress bar accuracy
+	CoreOnly bool    // Included in --minimal / ICEUNIT_PROFILE=minimal
 }
 
 type model struct {
@@ -111,25 +112,33 @@ func newModel() model {
 
 	root, _ := resolveProjectRoot()
 
-	// Weights reflect approximate relative duration of each task.
-	// Heavy package installs get higher weight; quick config scripts get lower.
-	tasks := []Task{
-		{Category: "System Initialization", Software: "Iceunit Packages", Path: "scripts/00-system-init.sh", Weight: 5.0},
-		{Category: "Code Vault Creation", Software: "LUKS2 Vault", Path: "scripts/00-setup-vault.sh", Weight: 1.0},
-		{Category: "Thermal Setup", Software: "mbpfan", Path: "scripts/01-thermal-setup.sh", Weight: 2.0},
-		{Category: "Wi-Fi Firmware", Software: "BCM4377b Firmware", Path: "scripts/02-wifi-firmware.sh", Weight: 1.0},
-		{Category: "System Optimisation", Software: "TLP & Kernel Tweaks", Path: "scripts/03-optimise.sh", Weight: 2.0},
-		{Category: "Bootloader Configuration", Software: "Limine & rEFInd", Path: "scripts/04-bootloader.sh", Weight: 1.0},
-		{Category: "Unlock Code Vault", Software: "Mounting ~/Code", Path: "scripts/05-mount-vault.sh", Weight: 0.5},
-		{Category: "Application Suite", Software: "Browsers, Media & Tools", Path: "scripts/07-install-apps.sh", Weight: 4.0},
-		{Category: "Periodic Maintenance", Software: "TRIM, Cache & Journal", Path: "scripts/08-maintenance.sh", Weight: 2.0},
-		{Category: "Desktop Foundation", Software: "Niri, Dux Shell & greetd", Path: "workstation/05-desktop-base.sh", Weight: 4.0},
-		{Category: "Niri & Dux Shell Setup", Software: "Retina 1.6x, Trackpad & DMS", Path: "workstation/10-niri-setup.sh", Weight: 1.5},
-		{Category: "AI Dev Workstation", Software: "Aider, Docker & Ollama", Path: "workstation/00-ai-dev-workstation.sh", Weight: 3.0},
-		{Category: "DevOps Tools", Software: "Kubectl & Terraform", Path: "workstation/20-devops-tools.sh", Weight: 3.0},
-		{Category: "Security Tools", Software: "Gitleaks & SOPS", Path: "workstation/30-security-tools.sh", Weight: 2.0},
-		{Category: "Dotfiles Link", Software: "Symbolic Links", Path: "workstation/40-dotfiles-link.sh", Weight: 0.5},
-		{Category: "Mise Plugins", Software: "Ollama, Claude & Droid", Path: "workstation/50-mise-plugins.sh", Weight: 2.0},
+	// Ordered so thermal fan control runs immediately after core package sync,
+	// protecting the i5-1030NG7 CPU during the remainder of provisioning.
+	allTasks := []Task{
+		{Category: "System Initialization", Software: "Iceunit Core Packages", Path: "scripts/00-system-init.sh", Weight: 5.0, CoreOnly: true},
+		{Category: "Thermal Setup", Software: "mbpfan Fan Curve", Path: "scripts/01-thermal-setup.sh", Weight: 2.0, CoreOnly: true},
+		{Category: "Wi-Fi & BT Firmware", Software: "BCM4377b + iwd Backend", Path: "scripts/02-wifi-firmware.sh", Weight: 1.5, CoreOnly: true},
+		{Category: "System Optimisation", Software: "TLP, tlp-pd & Kernel Tweaks", Path: "scripts/03-optimise.sh", Weight: 2.0, CoreOnly: true},
+		{Category: "Bootloader Configuration", Software: "Limine & Snapshot Sync", Path: "scripts/04-bootloader.sh", Weight: 1.0, CoreOnly: true},
+		{Category: "Desktop Foundation", Software: "Niri, Dux Shell & greetd", Path: "workstation/05-desktop-base.sh", Weight: 4.0, CoreOnly: true},
+		{Category: "Niri & Dux Shell Setup", Software: "Retina 1.6x, Trackpad & DMS", Path: "workstation/10-niri-setup.sh", Weight: 1.5, CoreOnly: true},
+		{Category: "Application Suite", Software: "Ghostty, Zed, Brave & Tools", Path: "scripts/07-install-apps.sh", Weight: 4.0, CoreOnly: false},
+		{Category: "AI Dev Workstation", Software: "Aider, Containers & Ollama", Path: "workstation/00-ai-dev-workstation.sh", Weight: 3.0, CoreOnly: false},
+		{Category: "DevOps Tools", Software: "Kubectl & Terraform", Path: "workstation/20-devops-tools.sh", Weight: 2.0, CoreOnly: false},
+		{Category: "Security Tools", Software: "UFW, Gitleaks & SOPS", Path: "workstation/30-security-tools.sh", Weight: 1.5, CoreOnly: false},
+		{Category: "Dotfiles Link", Software: "Symbolic Links", Path: "workstation/40-dotfiles-link.sh", Weight: 0.5, CoreOnly: false},
+		{Category: "Mise Plugins", Software: "Ollama, Claude & Droid", Path: "workstation/50-mise-plugins.sh", Weight: 2.0, CoreOnly: false},
+		{Category: "Code Vault Creation", Software: "Optional LUKS2 Vault", Path: "scripts/00-setup-vault.sh", Weight: 0.5, CoreOnly: false},
+		{Category: "Unlock Code Vault", Software: "Optional ~/Code Mount", Path: "scripts/05-mount-vault.sh", Weight: 0.5, CoreOnly: false},
+		{Category: "System Finalisation", Software: "TRIM, Cache & T2 Audit", Path: "scripts/08-maintenance.sh", Weight: 1.5, CoreOnly: false},
+	}
+
+	minimal := isMinimalProfile()
+	tasks := make([]Task, 0, len(allTasks))
+	for _, t := range allTasks {
+		if !minimal || t.CoreOnly {
+			tasks = append(tasks, t)
+		}
 	}
 
 	// Pre-compute total weight for progress bar calculation
@@ -342,10 +351,35 @@ var (
 	lsmodCmd     = func() ([]byte, error) { return exec.Command("lsmod").Output() }
 )
 
+// isMinimalProfile checks whether --minimal or ICEUNIT_PROFILE=minimal is active.
+func isMinimalProfile() bool {
+	if strings.EqualFold(os.Getenv("ICEUNIT_PROFILE"), "minimal") {
+		return true
+	}
+	for _, arg := range os.Args[1:] {
+		if arg == "--minimal" {
+			return true
+		}
+	}
+	return false
+}
+
+// scriptArgs strips installer-only flags (such as --minimal) before invoking child scripts.
+func scriptArgs(raw []string) []string {
+	filtered := make([]string, 0, len(raw))
+	for _, arg := range raw {
+		if arg == "--minimal" {
+			continue
+		}
+		filtered = append(filtered, arg)
+	}
+	return filtered
+}
+
 func executeTask(task Task, root string) tea.Cmd {
 	return func() tea.Msg {
 		absPath := filepath.Join(root, task.Path)
-		args := append([]string{absPath}, os.Args[1:]...)
+		args := append([]string{absPath}, scriptArgs(os.Args[1:])...)
 		cmd := exec.Command("bash", args...)
 		cmd.Env = os.Environ()
 

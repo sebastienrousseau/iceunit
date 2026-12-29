@@ -77,6 +77,12 @@ preflight() {
         exit 0
     fi
 
+    if $ASSUME_YES; then
+        info "Non-interactive install: skipping optional LUKS2 vault creation."
+        info "Create your passphrase-protected vault anytime after install with: make vault"
+        exit 0
+    fi
+
     success "All checks passed"
 }
 
