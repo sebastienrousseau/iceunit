@@ -12,8 +12,8 @@
     "test:local": "tests/lib/bats-core/bin/bats tests/*.bats"
   },
   "devDependencies": {
-    "feed": "^4.2.2",
-    "vitepress": "1.6.3"
+    "feed": "^6.0.0",
+    "vitepress": "1.6.4"
   },
   "overrides": {
     "esbuild": "^0.25.0",
