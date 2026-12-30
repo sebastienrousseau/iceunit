@@ -60,6 +60,14 @@ teardown() {
     [[ "$output" == *"mounted"* ]]
 }
 
+@test "preflight: skips cleanly in unattended --yes mode without creating broken image" {
+    ASSUME_YES=true
+    run preflight
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"skipping optional LUKS2 vault"* ]]
+    [ ! -f "$TEST_HOME/.vault.img" ]
+}
+
 @test "preflight: uses findmnt not mount|grep" {
     run preflight
     assert_mock_called findmnt

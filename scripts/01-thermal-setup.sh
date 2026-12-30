@@ -18,8 +18,9 @@ set -Eeuo pipefail
 DRY_RUN=false
 for arg in "$@"; do
     [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
+    [[ "$arg" == "--yes" ]] && continue
     [[ "$arg" == "--help" || "$arg" == "-h" ]] && {
-        echo "Usage: sudo bash $0 [--dry-run] [--help]"
+        echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
         echo "Install and configure mbpfan for MacBook Air 2020 thermal control."
         exit 0
     }
@@ -45,6 +46,7 @@ error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 header()  { echo -e "\n${BOLD}${CYAN}══ $* ══${RESET}\n"; }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
@@ -54,8 +56,8 @@ preflight() {
 
     # Locate Apple fan/SMC sysfs path using find (safe across all shells)
     local path1 path2
-    path1=$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1)
-    path2=$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1)
+    path1=$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1 || true)
+    path2=$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1 || true)
     APPLESMC_PATH="${path1:-$path2}"
 
     if [[ -n "$APPLESMC_PATH" ]]; then
@@ -82,6 +84,10 @@ install_mbpfan() {
 
     if pacman -Q mbpfan &>/dev/null; then
         success "mbpfan already installed — skipping"
+    elif pacman -Si mbpfan &>/dev/null; then
+        info "Installing mbpfan from configured pacman repository..."
+        dryrun pacman -S --needed --noconfirm mbpfan
+        success "mbpfan installed"
     else
         info "Installing mbpfan from AUR via paru/yay..."
         info "You may be prompted for your password."
@@ -105,6 +111,10 @@ install_mbpfan() {
 # ── Write mbpfan config ───────────────────────────────────────────────────────
 configure_mbpfan() {
     header "Writing /etc/mbpfan.conf"
+    if $DRY_RUN; then
+        echo "[DRY-RUN] write /etc/mbpfan.conf"
+        return 0
+    fi
 
     # Back up any existing config
     [[ -f /etc/mbpfan.conf ]] && cp /etc/mbpfan.conf /etc/mbpfan.conf.bak
@@ -170,6 +180,10 @@ handle_thermald() {
     fi
 
     # Write a custom thermald XML that avoids fan control zones
+    if $DRY_RUN; then
+        echo "[DRY-RUN] write /etc/thermald/thermal-conf.xml"
+        return 0
+    fi
     mkdir -p /etc/thermald
     if [[ ! -f /etc/thermald/thermal-conf.xml ]]; then
         cat > /etc/thermald/thermal-conf.xml << 'EOF'
@@ -218,6 +232,12 @@ EOF
 enable_services() {
     header "Enabling Services"
 
+    # Disable conflicting t2fanrd if pre-installed by CachyOS chwd
+    if systemctl is-active t2fanrd &>/dev/null || systemctl is-enabled t2fanrd &>/dev/null; then
+        info "Disabling conflicting t2fanrd.service so mbpfan has exclusive fan control..."
+        dryrun systemctl disable --now t2fanrd 2>/dev/null || true
+    fi
+
     # Restart thermald with new config
     dryrun systemctl restart thermald || warn "thermald restart failed — continuing"
 
@@ -249,8 +269,8 @@ verify() {
 
     info "Fan speed (should start rising within 30s if hot):"
     # Use find to avoid fish shell glob failures
-    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1)}
-    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1)}
+    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/platform -maxdepth 1 -name "applesmc*" -type d 2>/dev/null | head -1 || true)}
+    APPLESMC_PATH=${APPLESMC_PATH:-$(find /sys/devices/LNXSYSTM:00 -maxdepth 5 -name "APP0001:00" -type d 2>/dev/null | head -1 || true)}
     if [[ -n "$APPLESMC_PATH" ]] && [[ -f "${APPLESMC_PATH}/fan1_output" ]]; then
         echo "  fan1: $(cat "${APPLESMC_PATH}/fan1_output") RPM"
     else

@@ -36,6 +36,15 @@ teardown() { common_teardown; }
     [[ "$output" == *"starship"* ]]
 }
 
+@test "dotfiles: links ghostty and niri configs when present" {
+    mkdir -p "${HOME}/.dotfiles/config/ghostty"
+    mkdir -p "${HOME}/.dotfiles/config/niri"
+    run bash "$RUNNABLE_SCRIPT" --dry-run
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ghostty"* ]]
+    [[ "$output" == *"niri"* ]]
+}
+
 @test "dotfiles: skips existing symlinks" {
     mkdir -p "${HOME}/.dotfiles/config/nvim"
     mkdir -p "${HOME}/.config"

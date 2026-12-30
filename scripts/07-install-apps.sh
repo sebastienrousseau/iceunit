@@ -37,33 +37,33 @@ success() { echo -e "${GREEN}[OK]${RESET}    $*"; }
 warn()    { echo -e "${YELLOW}[WARN]${RESET}  $*"; }
 error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 
-# Define standard app suite
+# Define standard Wayland / Niri application suite
 APPS=(
     "google-chrome"
     "brave-bin"
     "libreoffice-fresh"
     "loupe"
-    "gnome-screenshot"
+    "grim"
+    "slurp"
     "vlc"
     "ghostty"
     "zed"
-    "extension-manager"
     "virt-manager"
     "nautilus"
 )
 
-# Identify which packages are actually missing
+# Single-fork fast check: pacman -Qq exits 0 only when all listed apps exist
+if pacman -Qq "${APPS[@]}" >/dev/null 2>&1; then
+    success "All standard applications are already installed."
+    exit 0
+fi
+
 MISSING_APPS=()
 for app in "${APPS[@]}"; do
     if ! pacman -Qq "$app" >/dev/null 2>&1; then
         MISSING_APPS+=("$app")
     fi
 done
-
-if [ ${#MISSING_APPS[@]} -eq 0 ]; then
-    success "All standard applications are already installed."
-    exit 0
-fi
 
 info "Missing ${#MISSING_APPS[@]} applications. Synchronizing..."
 

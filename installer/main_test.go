@@ -43,17 +43,18 @@ func TestTaskWeights(t *testing.T) {
 func TestTaskListCompleteness(t *testing.T) {
 	m := newModel()
 	expected := map[string]bool{
-		"scripts/00-system-init.sh":           false,
-		"scripts/00-setup-vault.sh":           false,
-		"scripts/01-thermal-setup.sh":         false,
-		"scripts/02-wifi-firmware.sh":         false,
-		"scripts/03-optimise.sh":              false,
-		"scripts/04-bootloader.sh":            false,
-		"scripts/05-mount-vault.sh":           false,
-		"scripts/07-install-apps.sh":          false,
-		"scripts/08-maintenance.sh":           false,
+		"scripts/00-system-init.sh":            false,
+		"scripts/00-setup-vault.sh":            false,
+		"scripts/01-thermal-setup.sh":          false,
+		"scripts/02-wifi-firmware.sh":          false,
+		"scripts/03-optimise.sh":               false,
+		"scripts/04-bootloader.sh":             false,
+		"scripts/05-mount-vault.sh":            false,
+		"scripts/07-install-apps.sh":           false,
+		"scripts/08-maintenance.sh":            false,
+		"workstation/05-desktop-base.sh":       false,
+		"workstation/10-niri-setup.sh":         false,
 		"workstation/00-ai-dev-workstation.sh": false,
-		"workstation/10-gnome-productivity.sh": false,
 		"workstation/20-devops-tools.sh":       false,
 		"workstation/30-security-tools.sh":     false,
 		"workstation/40-dotfiles-link.sh":      false,
@@ -68,6 +69,39 @@ func TestTaskListCompleteness(t *testing.T) {
 		if !found {
 			t.Errorf("Missing task for %s", path)
 		}
+	}
+}
+
+func TestThermalRunsImmediatelyAfterInit(t *testing.T) {
+	m := newModel()
+	if len(m.tasks) < 2 {
+		t.Fatalf("Expected at least 2 tasks, got %d", len(m.tasks))
+	}
+	if m.tasks[0].Path != "scripts/00-system-init.sh" {
+		t.Errorf("Expected task 0 to be 00-system-init.sh, got %s", m.tasks[0].Path)
+	}
+	if m.tasks[1].Path != "scripts/01-thermal-setup.sh" {
+		t.Errorf("Expected task 1 to be 01-thermal-setup.sh for immediate thermal safety, got %s", m.tasks[1].Path)
+	}
+}
+
+func TestMinimalProfileFiltersTasks(t *testing.T) {
+	t.Setenv("ICEUNIT_PROFILE", "minimal")
+	m := newModel()
+	if len(m.tasks) != 7 {
+		t.Errorf("Expected 7 core tasks in minimal profile, got %d", len(m.tasks))
+	}
+	for _, task := range m.tasks {
+		if !task.CoreOnly {
+			t.Errorf("Non-core task %q included in minimal profile", task.Path)
+		}
+	}
+}
+
+func TestScriptArgsStripsMinimalFlag(t *testing.T) {
+	got := scriptArgs([]string{"--yes", "--minimal", "--dry-run"})
+	if len(got) != 2 || got[0] != "--yes" || got[1] != "--dry-run" {
+		t.Errorf("Expected [--yes --dry-run], got %v", got)
 	}
 }
 
@@ -508,6 +542,17 @@ func TestCheckT2HardwareLoaded(t *testing.T) {
 	}
 }
 
+func TestCheckT2HardwareT2BceLoaded(t *testing.T) {
+	orig := lsmodCmd
+	defer func() { lsmodCmd = orig }()
+	lsmodCmd = func() ([]byte, error) { return []byte("t2bce_core 24576 2 t2bce_vhci,t2bce_audio\n"), nil }
+
+	err := checkT2Hardware()
+	if err != nil {
+		t.Errorf("Expected nil error with t2bce_core loaded, got: %v", err)
+	}
+}
+
 func TestCheckT2HardwareLsmodFails(t *testing.T) {
 	orig := lsmodCmd
 	defer func() { lsmodCmd = orig }()
@@ -583,7 +628,7 @@ func TestExecuteTaskSuccess(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -593,7 +638,7 @@ func TestExecuteTaskSuccess(t *testing.T) {
 	task := Task{
 		Category: "Test OK",
 		Software: "test-ok",
-		Path:     "installer/testdata/test-ok.sh",
+		Path:     "installer/testdata-exec/test-ok.sh",
 		Weight:   1.0,
 	}
 
@@ -614,7 +659,7 @@ func TestExecuteTaskFailure(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -624,7 +669,7 @@ func TestExecuteTaskFailure(t *testing.T) {
 	task := Task{
 		Category: "Test Fail",
 		Software: "test-fail",
-		Path:     "installer/testdata/test-fail.sh",
+		Path:     "installer/testdata-exec/test-fail.sh",
 		Weight:   1.0,
 	}
 
@@ -648,7 +693,7 @@ func TestExecuteTaskScriptNotFound(t *testing.T) {
 	task := Task{
 		Category: "Missing",
 		Software: "nonexistent",
-		Path:     "installer/testdata/does-not-exist-12345.sh",
+		Path:     "installer/testdata-exec/does-not-exist-12345.sh",
 		Weight:   1.0,
 	}
 
@@ -669,7 +714,7 @@ func TestExecuteTaskWithPacmanOutput(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -680,7 +725,7 @@ func TestExecuteTaskWithPacmanOutput(t *testing.T) {
 	task := Task{
 		Category: "Pacman Test",
 		Software: "pkg-test",
-		Path:     "installer/testdata/test-pacman.sh",
+		Path:     "installer/testdata-exec/test-pacman.sh",
 		Weight:   1.0,
 	}
 
@@ -701,7 +746,7 @@ func TestExecuteTaskWithErrorLines(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -712,7 +757,7 @@ func TestExecuteTaskWithErrorLines(t *testing.T) {
 	task := Task{
 		Category: "Multi Error",
 		Software: "err-test",
-		Path:     "installer/testdata/test-multi-error.sh",
+		Path:     "installer/testdata-exec/test-multi-error.sh",
 		Weight:   1.0,
 	}
 
@@ -734,7 +779,7 @@ func TestExecuteTaskEmptyOutput(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -745,7 +790,7 @@ func TestExecuteTaskEmptyOutput(t *testing.T) {
 	task := Task{
 		Category: "Empty Fail",
 		Software: "empty-fail",
-		Path:     "installer/testdata/test-empty-fail.sh",
+		Path:     "installer/testdata-exec/test-empty-fail.sh",
 		Weight:   1.0,
 	}
 
@@ -763,7 +808,7 @@ func TestExecuteTaskStartError(t *testing.T) {
 		t.Skip("Cannot resolve project root")
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -774,7 +819,7 @@ func TestExecuteTaskStartError(t *testing.T) {
 	task := Task{
 		Category: "Start Error",
 		Software: "start-err",
-		Path:     "installer/testdata/test-start-err.sh",
+		Path:     "installer/testdata-exec/test-start-err.sh",
 		Weight:   1.0,
 	}
 
@@ -797,7 +842,7 @@ func TestExecuteTaskWithNoErrorKeyword(t *testing.T) {
 		t.Fatalf("resolveProjectRoot: %v", err)
 	}
 
-	scriptDir := filepath.Join(root, "installer", "testdata")
+	scriptDir := filepath.Join(root, "installer", "testdata-exec")
 	os.MkdirAll(scriptDir, 0755)
 	defer os.RemoveAll(scriptDir)
 
@@ -808,7 +853,7 @@ func TestExecuteTaskWithNoErrorKeyword(t *testing.T) {
 	task := Task{
 		Category: "No Keyword",
 		Software: "no-err-keyword",
-		Path:     "installer/testdata/test-no-keyword.sh",
+		Path:     "installer/testdata-exec/test-no-keyword.sh",
 		Weight:   1.0,
 	}
 

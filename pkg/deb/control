@@ -1,0 +1,12 @@
+Package: iceunit
+Version: 0.0.3-1
+Section: admin
+Priority: optional
+Architecture: amd64
+Depends: bash (>= 5.1)
+Maintainer: Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+Homepage: https://iceunit.com/
+Description: CachyOS T2 hardware and Niri + Dux Shell provisioning for MacBookAir9,1
+ Static Go TUI orchestrator and idempotent Bash provisioning modules for
+ thermal control, Broadcom BCM4377b Wi-Fi recovery, TLP power profiles, and
+ Niri + Dux Shell Wayland configuration on the 2020 Intel T2 MacBook Air.

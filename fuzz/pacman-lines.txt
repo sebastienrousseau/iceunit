@@ -1,0 +1,8 @@
+(1/47) installing niri
+(2/47) installing dux-shell
+(3/47) installing xwayland-satellite
+(120/150) upgrading linux-cachyos
+(3/10) removing conflicting-pkg
+:: Synchronizing package databases...
+[INFO] Batched pacman install complete
+error: target not found: nonexistent

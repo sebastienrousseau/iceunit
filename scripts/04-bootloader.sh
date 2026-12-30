@@ -45,6 +45,7 @@ error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 header()  { echo -e "\n${BOLD}${CYAN}══ $* ══${RESET}\n"; }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
@@ -75,7 +76,7 @@ show_status() {
 
     echo ""
     info "Current kernel cmdline:"
-    cat /proc/cmdline
+    cat /proc/cmdline 2>/dev/null || echo "  (unavailable)"
 }
 
 # ── Update kernel parameters ──────────────────────────────────────────────────
@@ -98,8 +99,9 @@ update_cmdline() {
     echo "  quiet nowatchdog splash rw \\"
     echo "    intel_idle.max_cstate=4 \\"
     echo "    snd_hda_intel.power_save=0 \\"
-    echo "    pcie_aspm=off \\"
     echo "    mem_sleep_default=deep \\"
+    echo "    intel_iommu=on \\"
+    echo "    iommu=pt \\"
     echo "    rootflags=subvol=/@ \\"
     echo "    root=UUID=$(findmnt -rno UUID /)"
     echo ""
@@ -110,7 +112,7 @@ update_cmdline() {
         cp "$cmdline_file" "${cmdline_file}.bak" 2>/dev/null || true
 
         cat > "$cmdline_file" << 'EOF'
-quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 pcie_aspm=off mem_sleep_default=deep
+quiet nowatchdog splash rw intel_idle.max_cstate=4 snd_hda_intel.power_save=0 mem_sleep_default=deep intel_iommu=on iommu=pt
 EOF
         success "cmdline updated (root= and rootflags= are added by limine-entry-tool automatically)"
 
@@ -349,8 +351,17 @@ interactive() {
 }
 
 if [[ "${1:-}" == "--yes" ]] || [[ "$ASSUME_YES" == "true" ]]; then
-    # In non-interactive mode, we default to status check
     show_status
+    if [[ $EUID -eq 0 ]] || $DRY_RUN; then
+        if command -v limine-entry-tool &>/dev/null; then
+            info "Syncing Limine boot entries with /etc/kernel/cmdline..."
+            dryrun limine-entry-tool || warn "limine-entry-tool returned non-zero"
+        fi
+        if pacman -Qq limine-snapper-sync &>/dev/null; then
+            info "Enabling automatic BTRFS snapshot boot entries (limine-snapper-sync.timer)..."
+            dryrun systemctl enable --now limine-snapper-sync.timer 2>/dev/null || true
+        fi
+    fi
     exit 0
 fi
 

@@ -58,7 +58,7 @@ Set `BROWSER=wslview` in your shell profile so Claude Code and Droid can open yo
 
 Create a directory under `mise-plugins/` with the standard structure:
 
-```
+```text
 mise-plugins/<tool>/bin/
 ├── list-all    # Output space-separated versions (oldest first)
 ├── download    # Download archive to $ASDF_DOWNLOAD_PATH

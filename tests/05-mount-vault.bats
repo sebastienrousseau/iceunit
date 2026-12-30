@@ -34,6 +34,14 @@ teardown() {
 
 # ── Image not found ──────────────────────────────────────────────────────────
 
+@test "mount vault: skips cleanly with --yes when vault image does not exist" {
+    run bash "$RUNNABLE_SCRIPT" --yes
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"skipping optional vault mount"* ]]
+    assert_mock_not_called cryptsetup
+}
+
 @test "mount vault: errors if vault image does not exist" {
     run bash "$RUNNABLE_SCRIPT"
 

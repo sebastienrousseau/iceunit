@@ -77,11 +77,20 @@ run_test "w05-desktop-base: --help" \
 run_test "w05-desktop-base: --dry-run" \
     bash workstation/05-desktop-base.sh --dry-run
 
+run_test "w05-desktop-base: --yes --dry-run" \
+    bash workstation/05-desktop-base.sh --yes --dry-run
+
 run_test "w00-ai-dev-workstation: --dry-run" \
     bash workstation/00-ai-dev-workstation.sh --dry-run
 
-run_test "w10-gnome-productivity: --dry-run" \
-    bash workstation/10-gnome-productivity.sh --dry-run
+run_test "w10-niri-setup: --help" \
+    bash workstation/10-niri-setup.sh --help
+
+run_test "w10-niri-setup: --dry-run" \
+    bash workstation/10-niri-setup.sh --dry-run
+
+run_test "w10-niri-setup: --yes --dry-run" \
+    bash workstation/10-niri-setup.sh --yes --dry-run
 
 run_test "w20-devops-tools: --dry-run" \
     bash workstation/20-devops-tools.sh --dry-run

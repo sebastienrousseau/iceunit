@@ -19,13 +19,16 @@ The MacBook Air 2020 uses board ID **fiji**. The following files must be present
 | `brcmbt4377b3-apple,formosa.bin` | Bluetooth firmware |
 | `brcmbt4377b3-apple,formosa.ptb` | Bluetooth calibration data |
 
-## Option 1 — Install via Package (Recommended)
+## Option 1 — Install & Configure via Iceunit (Recommended)
 
-The `arch-mact2` mirror provides a `apple-bcm-firmware` package that contains firmware for all supported Apple Macs:
+The `arch-mact2` mirror provides `apple-bcm-firmware`, and `02-wifi-firmware.sh` also configures the `brcmfmac` offload quirk (`feature_disable=0x82000`) and NetworkManager `iwd` backend (`wifi.backend=iwd`) to eliminate 5 GHz drops and `wpa_supplicant` association loops:
 
 ```bash
-# The script handles this automatically
-bash scripts/02-wifi-firmware.sh install-pkg
+# Download firmware and apply brcmfmac + iwd stability configs
+sudo bash scripts/02-wifi-firmware.sh install-pkg
+
+# Or apply stability configs when firmware is already present
+sudo bash scripts/02-wifi-firmware.sh configure
 ```
 
 Or manually:
@@ -64,7 +67,7 @@ nmcli device wifi list
 ```
 
 Expected kernel log output (no errors):
-```
+```text
 brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac4377b3-pcie.apple,fiji
 brcmfmac 0000:01:00.0: Direct firmware load for brcm/... succeeded
 ```

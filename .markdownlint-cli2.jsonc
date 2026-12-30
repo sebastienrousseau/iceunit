@@ -1,0 +1,24 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+//
+// Markdown lint configuration aligned with sebastienrousseau/standards.
+{
+  "globs": ["**/*.md"],
+  "ignores": [
+    ".github/ISSUE_TEMPLATE/**",
+    "node_modules/**",
+    "docs/.vitepress/cache/**",
+    "docs/.vitepress/dist/**",
+    "build/**",
+    "dist/**"
+  ],
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD024": { "siblings_only": true },
+    "MD033": false,
+    "MD036": false,
+    "MD041": false,
+    "MD060": false
+  }
+}

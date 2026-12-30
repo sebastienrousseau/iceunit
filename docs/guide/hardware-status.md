@@ -11,11 +11,11 @@ Current compatibility status on CachyOS kernel 6.19.x.
 
 | Hardware | Status | Notes |
 |---|---|---|
-| **Wi-Fi** (BCM4377b) | ✅ Working | `brcmfmac`, firmware in `/lib/firmware/brcm/` |
+| **Wi-Fi** (BCM4377b) | ✅ Working | `brcmfmac` (`feature_disable=0x82000`) + `iwd` backend |
 | **Bluetooth** (BRCM4377) | ✅ Working | `hci_bcm4377` |
-| **Audio** (T2) | ✅ Working | `apple_bce` → PipeWire, speakers + mic |
-| **Keyboard** | ✅ Working | Via `apple_bce` USB-over-PCIe |
-| **Trackpad** | ✅ Working | Via `apple_bce`, gestures supported |
+| **Audio** (T2) | ✅ Working | `apple_bce` / `t2bce` → PipeWire + `apple-t2-audio-config` |
+| **Keyboard** | ✅ Working | Via `apple_bce` / `t2bce` + `hid_apple` (`fnmode=1`) |
+| **Trackpad** | ✅ Working | Via `apple_bce` / `t2bce`, Niri touchpad gestures supported |
 | **Touch ID** | ❌ Not supported | T2 Secure Enclave — no Linux access |
 | **Graphics** (Iris Plus G7) | ✅ Working | `i915`, hardware acceleration available |
 | **Display** | ✅ Working | Internal display at full resolution |
@@ -36,10 +36,14 @@ Current compatibility status on CachyOS kernel 6.19.x.
 
 Occasionally after suspend/resume, the keyboard and trackpad stop responding. This is caused by the `apple_bce` driver not cleanly reinitialising on wake.
 
-**Fix:** The `macbook-suspend-fix.service` installed by `03-optimise.sh` reloads `apple_bce` automatically on every resume. Manual fix:
+**Fix:** The `macbook-suspend-fix.service` installed by `03-optimise.sh` reloads the active T2 bridge (`t2bce` or `apple_bce`) automatically on every resume. Manual fix:
 
 ```bash
+# Legacy apple_bce kernels:
 sudo modprobe -r apple_bce && sudo modprobe apple_bce
+
+# Modern modular t2bce kernels:
+sudo modprobe -r t2bce_vhci t2bce_audio && sudo modprobe t2bce_vhci t2bce_audio
 ```
 
 ### Audio Crackling or Pops

@@ -1,0 +1,25 @@
+{
+  "name": "iceunit Dev Environment",
+  "image": "mcr.microsoft.com/devcontainers/go:1-1.25-bookworm",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck bats groff python3",
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "SKIP_T2_CHECK": "1",
+    "CGO_ENABLED": "0"
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.formatOnSave": true
+      },
+      "extensions": [
+        "golang.Go",
+        "timonwong.shellcheck",
+        "EditorConfig.EditorConfig",
+        "DavidAnson.vscode-markdownlint"
+      ]
+    }
+  },
+  "forwardPorts": [5173],
+  "shutdownAction": "stopContainer"
+}

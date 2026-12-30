@@ -2,14 +2,18 @@
 set -Eeuo pipefail
 
 DRY_RUN=false
-ASSUME_YES=false
 for arg in "$@"; do
-    [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
-    # shellcheck disable=SC2034
-    [[ "$arg" == "--yes" ]] && ASSUME_YES=true
+    case "$arg" in
+        --dry-run) DRY_RUN=true ;;
+        --yes) ;;
+        --help|-h)
+            echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
+            echo "Install security tools (gitleaks, age, sops) and enable UFW firewall."
+            exit 0
+            ;;
+    esac
 done
 
-# Wrapper for destructive commands
 dryrun() {
     if $DRY_RUN; then
         printf '\033[1;30m[DRY-RUN]\033[0m %s\n' "$*"
@@ -18,13 +22,27 @@ dryrun() {
     fi
 }
 
-log()   { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 
 log "=== Security Tooling Setup ==="
 
-dryrun sudo pacman -S --needed --noconfirm gitleaks age sops openssh gnupg ufw
+PKGS=(gitleaks age sops openssh gnupg ufw)
+declare -A _INSTALLED
+while IFS= read -r p; do
+    [[ -n "$p" ]] && _INSTALLED["$p"]=1
+done < <(pacman -Qq "${PKGS[@]}" 2>/dev/null)
 
-# Enable firewall
+MISSING_PKGS=()
+for pkg in "${PKGS[@]}"; do
+    [[ -z "${_INSTALLED[$pkg]:-}" ]] && MISSING_PKGS+=("$pkg")
+done
+
+if [[ ${#MISSING_PKGS[@]} -gt 0 ]]; then
+    dryrun sudo pacman -S --needed --noconfirm "${MISSING_PKGS[@]}"
+else
+    log "All security packages already installed."
+fi
+
 dryrun sudo systemctl enable --now ufw || true
 dryrun sudo ufw default deny incoming || true
 dryrun sudo ufw default allow outgoing || true

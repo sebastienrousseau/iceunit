@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for workstation/05-desktop-base.sh
+# Tests for workstation/05-desktop-base.sh (Niri + Dux Shell + greetd-tuigreet)
 
 load test_helper
 
@@ -7,10 +7,13 @@ setup() {
     common_setup
     source_script "$WORKSTATION_DIR/05-desktop-base.sh"
 
-    # Mock commands that require hardware/root/packages
+    APPLIED=()
+    SKIPPED=()
+
     mock_command pacman 0
     mock_command systemctl 0
     mock_command xdg-user-dirs-update 0
+    mock_command usermod 0
 }
 
 teardown() {
@@ -19,17 +22,25 @@ teardown() {
 
 # ── install_desktop ──────────────────────────────────────────────────────────
 
-@test "desktop: skips when gnome and gdm installed" {
+@test "desktop: skips when niri and dux-shell stack installed" {
     assert_package_skip install_desktop "already installed"
 }
 
-@test "desktop: installs missing packages" {
-    assert_package_install install_desktop gnome
+@test "desktop: installs missing niri package" {
+    assert_package_install install_desktop niri
+}
+
+@test "desktop: installs missing dux-shell package" {
+    assert_package_install install_desktop dux-shell
+}
+
+@test "desktop: installs missing xwayland-satellite package" {
+    assert_package_install install_desktop xwayland-satellite
 }
 
 # ── setup_networkmanager ─────────────────────────────────────────────────────
 
-@test "networkmanager: skips when already installed and enabled" {
+@test "networkmanager: skips install when networkmanager and iwd present" {
     mock_command pacman 0
     mock_service_enabled NetworkManager
 
@@ -37,6 +48,8 @@ teardown() {
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"already installed"* ]]
+    [ -f "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf" ]
+    grep -q "wifi.backend=iwd" "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf"
 }
 
 @test "networkmanager: installs when missing" {
@@ -69,7 +82,7 @@ teardown() {
     assert_package_skip setup_xdg_dirs "already installed"
 }
 
-@test "xdg dirs: runs xdg-user-dirs-update for real user" {
+@test "xdg dirs: runs xdg-user-dirs-update and adds video,input groups for real user" {
     mock_command pacman 0
     export SUDO_USER="testuser"
 
@@ -77,6 +90,7 @@ teardown() {
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"Initialising XDG directories"* ]]
+    assert_mock_called_with usermod "video,input"
 }
 
 @test "xdg dirs: installs when missing" {
@@ -94,8 +108,8 @@ teardown() {
     assert_package_skip install_fonts "already installed"
 }
 
-@test "fonts: installs missing font packages" {
-    assert_package_install install_fonts noto-fonts-emoji
+@test "fonts: installs missing font packages including jetbrains nerd font" {
+    assert_package_install install_fonts ttf-jetbrains-mono-nerd
 }
 
 # ── setup_fwupd ──────────────────────────────────────────────────────────────
@@ -180,22 +194,38 @@ teardown() {
     [[ "$output" == *"Installing bluez"* ]]
 }
 
-# ── enable_gdm ───────────────────────────────────────────────────────────────
+# ── setup_greetd ─────────────────────────────────────────────────────────────
 
-@test "gdm: skips when already enabled" {
+@test "greetd: writes tuigreet config targeting niri-session and logind lid config" {
     mock_command pacman 0
-    mock_service_enabled gdm
+    mock_service_enabled greetd
 
-    run enable_gdm
+    run setup_greetd
 
     [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP}/etc/greetd/config.toml" ]
+    grep -q "tuigreet" "${TEST_TEMP}/etc/greetd/config.toml"
+    grep -q "niri-session" "${TEST_TEMP}/etc/greetd/config.toml"
+    [ -f "${TEST_TEMP}/etc/systemd/logind.conf.d/10-macbook-lid.conf" ]
+    grep -q "HandleLidSwitch=suspend" "${TEST_TEMP}/etc/systemd/logind.conf.d/10-macbook-lid.conf"
     [[ "$output" == *"already enabled"* ]]
 }
 
-@test "gdm: skips when not installed" {
-    mock_package_missing gdm
+@test "greetd: configures pam_gnome_keyring when greetd pam file exists" {
+    mkdir -p "${TEST_TEMP}/etc/pam.d"
+    echo "#%PAM-1.0" > "${TEST_TEMP}/etc/pam.d/greetd"
 
-    run enable_gdm
+    run setup_greetd
+
+    [ "$status" -eq 0 ]
+    grep -q "pam_gnome_keyring.so" "${TEST_TEMP}/etc/pam.d/greetd"
+    [ -f "${TEST_TEMP}/etc/pam.d/greetd.bak" ]
+}
+
+@test "greetd: skips when greetd package not installed" {
+    mock_package_missing greetd
+
+    run setup_greetd
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"not installed"* ]] || [[ "$output" == *"skipped"* ]]
@@ -207,12 +237,19 @@ teardown() {
     assert_summary_shows_items "fonts,microcode" "desktop-environment"
 }
 
-# ── dry-run end-to-end ───────────────────────────────────────────────────────
+# ── dry-run & flags end-to-end ───────────────────────────────────────────────
 
 @test "desktop-base: runs in dry-run mode without error" {
     prepare_runnable_script "$WORKSTATION_DIR/05-desktop-base.sh"
     mock_command pacman 1
     assert_dry_run_succeeds
+}
+
+@test "desktop-base: accepts --yes --dry-run from Go installer" {
+    prepare_runnable_script "$WORKSTATION_DIR/05-desktop-base.sh"
+    mock_command pacman 1
+    run bash "$RUNNABLE_SCRIPT" --yes --dry-run
+    [ "$status" -eq 0 ]
 }
 
 @test "desktop-base: --help shows usage" {

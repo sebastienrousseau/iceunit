@@ -20,12 +20,21 @@ setup() {
     # Mock files
     mkdir -p "${TEST_TEMP}/etc/sysctl.d"
     mkdir -p "${TEST_TEMP}/etc/tlp.d"
+    mkdir -p "${TEST_TEMP}/etc/modprobe.d"
+    mkdir -p "${TEST_TEMP}/etc/NetworkManager/conf.d"
     mkdir -p "${TEST_TEMP}/lib/firmware/brcm"
+    mkdir -p "${TEST_HOME}/.config/niri"
+    mkdir -p "${TEST_HOME}/.config/systemd/user/niri.service.wants"
     touch "${TEST_TEMP}/etc/mbpfan.conf"
     touch "${TEST_TEMP}/etc/sysctl.d/99-macbook-air-2020.conf"
     touch "${TEST_TEMP}/etc/tlp.d/10-macbook-air-2020.conf"
+    touch "${TEST_TEMP}/etc/modprobe.d/brcmfmac.conf"
+    touch "${TEST_TEMP}/etc/modprobe.d/hid_apple.conf"
+    touch "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf"
     touch "${TEST_TEMP}/lib/firmware/brcm/brcmfmac4377b3-pcie.apple,fiji.bin"
     touch "${TEST_TEMP}/lib/firmware/brcm/brcmbt4377b3-apple,formosa.bin"
+    touch "${TEST_HOME}/.config/niri/config.kdl"
+    ln -sf /usr/lib/systemd/user/dms.service "${TEST_HOME}/.config/systemd/user/niri.service.wants/dms.service"
     
     # Ensure vault image exists in ALL possible locations the script checks
     touch "${TEST_HOME}/.vault.img"
@@ -70,6 +79,22 @@ setup() {
     run bash "$RUNNABLE_SCRIPT"
     [ "$status" -eq 0 ]
     [[ "$output" == *"GPU Offload"* ]]
+    [[ "$output" == *"Wayland Compositor"* ]]
+    [[ "$output" == *"Desktop Shell"* ]]
+}
+
+@test "verify install: accepts t2bce driver as valid T2 bridge" {
+    mock_all_packages_installed
+    mock_command systemctl 0 "active"
+    mock_command lsmod 0 "t2bce_core 24576 0"
+    mock_command ip 0 "wlan0"
+    mock_command findmnt 0 "Code"
+    mock_command git 0 "true"
+    mock_command timedatectl 0 "no"
+
+    run bash "$RUNNABLE_SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"T2 Driver"* ]]
 }
 
 @test "verify install: check function marks passing checks" {

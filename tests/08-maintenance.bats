@@ -26,6 +26,15 @@ teardown() {
 
 # ── system_upgrade ────────────────────────────────────────────────────────────
 
+@test "system upgrade: skips redundant upgrade during unattended --yes installer run" {
+    UNATTENDED_INSTALL=true
+
+    run system_upgrade
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"already synced"* ]]
+}
+
 @test "system upgrade: calls paru when available" {
     mock_command paru 0
 
@@ -98,6 +107,15 @@ teardown() {
 
     [ "$status" -eq 0 ]
     [[ "$output" == *"apple_bce module loaded"* ]]
+}
+
+@test "t2 health: detects t2bce stack loaded" {
+    mock_command lsmod 0 "t2bce_core 24576 2 t2bce_vhci,t2bce_audio"
+
+    run t2_health
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"t2bce module stack loaded"* ]]
 }
 
 @test "t2 health: warns when apple_bce missing" {

@@ -49,14 +49,155 @@ PACKAGE_SHA256="89337f766e4a2e57833075c324838686700818274a29a8a70669273410368144
 
 # ── Mode selection ────────────────────────────────────────────────────────────
 usage() {
-    echo "Usage: $0 [verify|backup|restore|install-pkg]"
+    echo "Usage: $0 [verify|configure|live-iso|macos-cache|backup|restore|install-pkg|guide]"
     echo ""
-    echo "  verify      — Check current firmware files are present and healthy"
+    echo "  verify      — Check current firmware files and iwd/brcmfmac config"
+    echo "  configure   — Write brcmfmac offload fix and NetworkManager iwd backend"
+    echo "  live-iso    — Enable Wi-Fi inside CachyOS Live USB (extracts from EFI + sets iwd)"
+    echo "  macos-cache — Cache Broadcom firmware from macOS onto EFI before booting USB"
     echo "  backup      — Back up firmware files to ~/.config/firmware-backup/"
     echo "  restore     — Restore firmware from backup"
     echo "  install-pkg — Re-download firmware package from arch-mact2 mirror"
+    echo "  guide       — Show fresh-install firmware extraction guide"
     echo ""
     echo "Run with no arguments for interactive mode."
+}
+
+require_root() {
+    $DRY_RUN && return 0
+    [[ $EUID -eq 0 ]] || error "Requires sudo: sudo bash $0 configure"
+}
+
+# ── Configure brcmfmac stability & NetworkManager iwd backend ────────────────
+configure_wifi_backend() {
+    header "Configuring BCM4377b Stability & iwd Backend"
+    require_root
+
+    dryrun mkdir -p /etc/modprobe.d
+    dryrun tee /etc/modprobe.d/brcmfmac.conf > /dev/null << 'EOF'
+# MacBook Air 2020 (MacBookAir9,1 — fiji): disable broken BCM4377b firmware offloads
+# Fixes 'set chanspec fail, reason -52', 5 GHz drops, and command-ring deadlocks
+options brcmfmac feature_disable=0x82000
+EOF
+    success "brcmfmac offload quirk written (/etc/modprobe.d/brcmfmac.conf)"
+
+    dryrun mkdir -p /etc/NetworkManager/conf.d
+    dryrun tee /etc/NetworkManager/conf.d/wifi_backend.conf > /dev/null << 'EOF'
+# Use iwd instead of wpa_supplicant for Apple T2 Broadcom BCM4377b Wi-Fi stability
+[device]
+wifi.backend=iwd
+EOF
+    success "NetworkManager iwd backend configured (/etc/NetworkManager/conf.d/wifi_backend.conf)"
+
+    if command -v systemctl &>/dev/null && pacman -Qq iwd &>/dev/null; then
+        dryrun systemctl enable --now iwd 2>/dev/null || true
+    fi
+}
+
+# ── Cache firmware to EFI from macOS before booting USB ──────────────────────
+cache_firmware_macos() {
+    header "Caching Broadcom BCM4377b Firmware to EFI (macOS)"
+
+    if [[ "$(uname -s)" != "Darwin" ]] && ! $DRY_RUN; then
+        error "macos-cache must be run inside macOS before booting the CachyOS USB."
+    fi
+
+    local tmp_script
+    tmp_script=$(mktemp) || error "Failed to create temporary file"
+
+    info "Downloading official t2linux firmware extractor..."
+    dryrun curl -fsSL "https://wiki.t2linux.org/tools/firmware.sh" -o "$tmp_script" \
+        || { rm -f "$tmp_script"; error "Failed to download t2linux firmware.sh"; }
+
+    info "Copying Broadcom Wi-Fi & Bluetooth blobs to Apple EFI partition..."
+    dryrun bash "$tmp_script" copy_to_efi
+    rm -f "$tmp_script"
+    success "Firmware cached to EFI. Boot the CachyOS USB and run: sudo bash $0 live-iso"
+}
+
+# ── Extract cached firmware from Apple EFI partition ─────────────────────────
+extract_from_efi() {
+    local efi_mnt="/tmp/apple-wifi-efi"
+
+    if [[ -f "/boot/firmware.sh" ]]; then
+        info "Found cached firmware.sh in /boot — extracting..."
+        dryrun bash /boot/firmware.sh get_from_efi && return 0
+    fi
+
+    local efi_dev=""
+    if command -v lsblk &>/dev/null; then
+        efi_dev=$(lsblk -rno PATH,PARTTYPE 2>/dev/null | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" {print $1; exit}')
+    fi
+    efi_dev="${efi_dev:-/dev/nvme0n1p1}"
+
+    [[ -b "$efi_dev" ]] || return 1
+
+    if findmnt -rno SOURCE "$efi_dev" &>/dev/null; then
+        local existing_mnt
+        existing_mnt=$(findmnt -rno TARGET "$efi_dev" | head -1)
+        if [[ -f "${existing_mnt}/firmware.sh" ]]; then
+            info "Extracting cached firmware from ${existing_mnt}..."
+            dryrun bash "${existing_mnt}/firmware.sh" get_from_efi && return 0
+        fi
+        return 1
+    fi
+
+    dryrun mkdir -p "$efi_mnt"
+    if ! $DRY_RUN && mount -o ro "$efi_dev" "$efi_mnt" 2>/dev/null; then
+        local rc=1
+        if [[ -f "${efi_mnt}/firmware.sh" ]]; then
+            info "Extracting cached firmware from ${efi_dev}..."
+            bash "${efi_mnt}/firmware.sh" get_from_efi && rc=0
+        fi
+        umount "$efi_mnt" 2>/dev/null || true
+        return $rc
+    fi
+    return 1
+}
+
+# ── Activate Wi-Fi inside CachyOS Live ISO ───────────────────────────────────
+setup_live_iso_wifi() {
+    header "Activating BCM4377b Wi-Fi in CachyOS Live ISO"
+    require_root
+
+    if [[ ! -f "${FIRMWARE_DIR}/brcmfmac4377b3-pcie.apple,fiji.bin" ]]; then
+        if extract_from_efi; then
+            success "Extracted cached BCM4377b firmware from Apple EFI"
+        else
+            warn "No cached firmware found on EFI — checking internet fallback (USB tethering)..."
+            install_from_package
+            return 0
+        fi
+    fi
+
+    configure_wifi_backend
+    dryrun modprobe -r brcmfmac 2>/dev/null || true
+    dryrun modprobe brcmfmac || true
+    dryrun modprobe -r hci_bcm4377 2>/dev/null || true
+    dryrun modprobe hci_bcm4377 || true
+    dryrun systemctl restart NetworkManager 2>/dev/null || true
+    success "Live ISO Wi-Fi ready. Connect to your network and launch Calamares."
+}
+
+# ── Auto-heal missing firmware during unattended install ─────────────────────
+auto_heal_firmware() {
+    [[ -f "${FIRMWARE_DIR}/brcmfmac4377b3-pcie.apple,fiji.bin" ]] && return 0
+    $DRY_RUN && return 0
+    [[ $EUID -eq 0 ]] || return 0
+
+    warn "BCM4377b firmware missing — attempting automatic recovery..."
+    if [[ -d "${BACKUP_DIR}" ]] && [[ -f "${BACKUP_DIR}/brcmfmac4377b3-pcie.apple,fiji.bin" ]]; then
+        restore_firmware
+    elif extract_from_efi; then
+        modprobe -r brcmfmac 2>/dev/null || true
+        modprobe brcmfmac || true
+        modprobe -r hci_bcm4377 2>/dev/null || true
+        modprobe hci_bcm4377 || true
+        success "Auto-extracted BCM4377b firmware from EFI cache"
+    else
+        info "Fetching verified firmware package from arch-mact2 mirror..."
+        install_from_package || warn "Firmware download skipped (no internet yet)"
+    fi
 }
 
 # ── Verify current firmware ───────────────────────────────────────────────────
@@ -87,7 +228,7 @@ verify_firmware() {
     if $all_ok; then
         success "All required firmware files present"
         info "Testing Wi-Fi interface..."
-        if ip link show | grep -q "wlan\|wlp"; then
+        if grep -q "wlan\|wlp" < <(ip link show); then
             local iface
             iface=$(ip link show | grep -oE "wl[a-z0-9]+" | head -1)
             success "Wi-Fi interface active: ${iface}"
@@ -98,10 +239,22 @@ verify_firmware() {
         fi
 
         info "Testing Bluetooth interface..."
-        if rfkill list | grep -q "hci0"; then
+        if grep -q "hci0" < <(rfkill list); then
             success "Bluetooth interface present (hci0)"
         else
             warn "No Bluetooth interface found"
+        fi
+
+        if [[ -f /etc/modprobe.d/brcmfmac.conf ]] && grep -q "feature_disable=0x82000" /etc/modprobe.d/brcmfmac.conf 2>/dev/null; then
+            success "brcmfmac offload fix configured (/etc/modprobe.d/brcmfmac.conf)"
+        else
+            warn "brcmfmac offload fix missing — run: sudo bash $0 configure"
+        fi
+
+        if [[ -f /etc/NetworkManager/conf.d/wifi_backend.conf ]] && grep -q "wifi.backend=iwd" /etc/NetworkManager/conf.d/wifi_backend.conf 2>/dev/null; then
+            success "NetworkManager iwd backend configured"
+        else
+            warn "NetworkManager iwd backend not configured — run: sudo bash $0 configure"
         fi
     else
         warn "Some firmware files are missing. Run: sudo bash $0 install-pkg"
@@ -159,6 +312,7 @@ restore_firmware() {
     fi
 
     success "Firmware restored"
+    configure_wifi_backend
     verify_firmware
 }
 
@@ -195,6 +349,7 @@ install_from_package() {
 
     rm -rf "${pkg_dir}"
     success "Firmware installed from package"
+    configure_wifi_backend
 
     # Reload module
     info "Reloading brcmfmac..."
@@ -276,19 +431,21 @@ interactive() {
     echo "╚══════════════════════════════════════════════════════╝"
     echo -e "${RESET}"
     echo "1) Verify current firmware"
-    echo "2) Backup firmware to ~/.config/firmware-backup/"
-    echo "3) Restore firmware from backup"
-    echo "4) Re-install from arch-mact2 mirror"
-    echo "5) Show fresh-install extraction guide"
+    echo "2) Configure brcmfmac offload fix & iwd backend"
+    echo "3) Backup firmware to ~/.config/firmware-backup/"
+    echo "4) Restore firmware from backup"
+    echo "5) Re-install from arch-mact2 mirror"
+    echo "6) Show fresh-install extraction guide"
     echo "q) Quit"
     echo ""
     read -rp "Choice: " choice
     case "$choice" in
         1) verify_firmware ;;
-        2) backup_firmware ;;
-        3) restore_firmware ;;
-        4) install_from_package ;;
-        5) show_macos_extraction_guide ;;
+        2) configure_wifi_backend ;;
+        3) backup_firmware ;;
+        4) restore_firmware ;;
+        5) install_from_package ;;
+        6) show_macos_extraction_guide ;;
         q) exit 0 ;;
         *) error "Invalid choice" ;;
     esac
@@ -296,17 +453,24 @@ interactive() {
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 if [[ "${1:-}" == "--yes" ]] || [[ "$ASSUME_YES" == "true" ]]; then
-    # In non-interactive mode, we default to verification
+    if [[ $EUID -eq 0 ]] || $DRY_RUN; then
+        configure_wifi_backend
+        auto_heal_firmware
+    fi
     verify_firmware
     exit 0
 fi
 
 case "${1:-}" in
     verify)      verify_firmware ;;
+    configure)   configure_wifi_backend ;;
+    live-iso)    setup_live_iso_wifi ;;
+    macos-cache) cache_firmware_macos ;;
     backup)      backup_firmware ;;
     restore)     restore_firmware ;;
     install-pkg) install_from_package ;;
     guide)       show_macos_extraction_guide ;;
+    --dry-run)   verify_firmware ;;
     --help|-h)   usage ;;
     "")          interactive ;;
     *)           usage; exit 1 ;;

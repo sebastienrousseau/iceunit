@@ -4,6 +4,34 @@ description: Release history and known issues for CachyOS MacBook Air 2020 scrip
 
 # Changelog
 
+## v0.0.3 — December 2026
+
+### Added
+
+- **Zero-Prerequisite One-Command Installer (`install.sh`, `installer/main.go`)**: auto-elevates via `sudo`, auto-bootstraps `go` and `make` on fresh headless CachyOS TTY installs, caches compiled `installer_bin`, runs `01-thermal-setup.sh` immediately second to protect the CPU, adds `--minimal` (`make install-minimal`) profile for core T2 + Niri + Dux Shell only, and runs `99-verify-install.sh` automatically upon completion
+- **Full-Lifecycle Self-Healing Wi-Fi (`02-wifi-firmware.sh`)**: added `macos-cache` (`make wifi-macos`), `live-iso` (`make wifi-live` with GPT ESP UUID auto-detection), and automatic firmware recovery during unattended `--yes` installs (backup -> cached EFI -> SHA-256 verified `arch-mact2` archive)
+- **Niri + Dux Shell (`dux-shell`) Desktop Stack**: replaced GNOME and GDM with single-transaction batched installation of `niri`, `dux-shell` (`dms`), `xwayland-satellite`, Wayland portals (`xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`), `matugen`, and `greetd` + `greetd-tuigreet` launching `niri-session` with automatic `pam_gnome_keyring.so` unlock (`workstation/05-desktop-base.sh`)
+- **MacBookAir9,1 Niri, Wayland HiDPI & Ghostty Polish (`workstation/10-niri-setup.sh`)**: deploys `~/.config/niri/dms/outputs.kdl` (`2560x1600` Retina `eDP-1` at `1.6` scale), `~/.config/niri/config.kdl`, `~/.config/environment.d/10-iceunit-wayland.conf` (native Wayland HiDPI for Electron/Chromium/Firefox/Qt6), `~/.config/ghostty/config` (JetBrainsMono Nerd Font Retina defaults), systemd `dms.service` link, and `niri validate` check
+- **Automatic BTRFS `/etc/fstab` Tuning (`03-optimise.sh`)**: backs up `/etc/fstab` to `/etc/fstab.bak` and automatically adds `noatime,compress=zstd:1,space_cache=v2,discard=async` during `--yes` installs
+- **Broadcom BCM4377b Stability (`02-wifi-firmware.sh`)**: configures `/etc/modprobe.d/brcmfmac.conf` (`feature_disable=0x82000`) and `/etc/NetworkManager/conf.d/wifi_backend.conf` (`wifi.backend=iwd`) to eliminate 5 GHz drops and `wpa_supplicant` association loops
+- **TLP + `tlp-pd` D-Bus Power Profiles (`00-system-init.sh`, `03-optimise.sh`)**: enables `tlp-pd` alongside `tlp` so Dux Shell Control Center switches power profiles natively over D-Bus without `power-profiles-daemon` conflicts
+- **Apple Keyboard Function Row (`03-optimise.sh`)**: writes `/etc/modprobe.d/hid_apple.conf` (`fnmode=1`) so media and brightness keys work directly while holding `Fn` accesses `F1-F12`
+
+### Changed
+
+- **Dual `apple_bce` / `t2bce` T2 Kernel Support**: Go installer preflight (`installer/main.go`), `macbook-suspend-fix.service` (`03-optimise.sh`), periodic maintenance (`08-maintenance.sh`), and health audit (`99-verify-install.sh`) now support both legacy `apple_bce` and modular `t2bce` kernel drivers
+- **Kernel Parameters (`03-optimise.sh`, `04-bootloader.sh`)**: added `intel_iommu=on iommu=pt` for T2 PCIe/DMA stability and removed lingering `pcie_aspm=off` from `04-bootloader.sh`
+- **Thermal Conflict Protection (`01-thermal-setup.sh`)**: disables conflicting `t2fanrd.service` when enabling `mbpfan`
+- **Wayland Application Suite (`07-install-apps.sh`)**: replaced GNOME-only `gnome-screenshot` and `extension-manager` with `grim` and `slurp`
+- iceunit.com moves to Cloudflare Workers, built with ssg from `sebastienrousseau/iceunit.github.io`; this repository stops publishing to GitHub Pages (`deploy.yml` and `docs/public/CNAME` removed)
+- Installer: `golang.org/x/sys` 0.41.0 → 0.44.0 (GO-2026-5024), Go 1.25; Vite pinned to `^6.4.6` (GHSA-p4f5-76q4-ffq7)
+
+### Fixed
+
+- `workstation/05-desktop-base.sh`: accepted `--yes` flag passed by the interactive Go installer (`install.sh`) so unattended runs complete cleanly
+
+---
+
 ## v0.0.2 — April 2026
 
 ### Performance

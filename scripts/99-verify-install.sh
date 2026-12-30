@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
 # 99-verify-install.sh
-# Clean, professional audit script matching the Iceunit (ICU) design.
+# System health audit for MacBook Air 2020 (MacBookAir9,1) running
+# CachyOS + Niri + Dux Shell (dux-shell) + greetd-tuigreet.
 # =============================================================================
 
 # Handle flags before strict mode
@@ -25,18 +26,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 declare -A FIX_SCRIPTS
 FIX_SCRIPTS=(
     [packages]="sudo bash ${SCRIPT_DIR}/00-system-init.sh --yes"
-    [thermal]="sudo bash ${SCRIPT_DIR}/01-thermal-setup.sh"
+    [thermal]="sudo bash ${SCRIPT_DIR}/01-thermal-setup.sh --yes"
+    [wifi]="sudo bash ${SCRIPT_DIR}/02-wifi-firmware.sh --yes"
     [optimise]="sudo bash ${SCRIPT_DIR}/03-optimise.sh --yes"
     [vault]="bash ${SCRIPT_DIR}/05-mount-vault.sh"
-    [maintenance]="sudo bash ${SCRIPT_DIR}/08-maintenance.sh"
-    [desktop]="sudo bash ${SCRIPT_DIR}/../workstation/05-desktop-base.sh"
+    [maintenance]="sudo bash ${SCRIPT_DIR}/08-maintenance.sh --yes"
+    [desktop]="sudo bash ${SCRIPT_DIR}/../workstation/05-desktop-base.sh --yes"
+    [niri]="bash ${SCRIPT_DIR}/../workstation/10-niri-setup.sh --yes"
 )
 FIX_NEEDED=()
 
 auto_fix_mark() {
     local category="$1"
     if [[ -n "${FIX_SCRIPTS[$category]:-}" ]]; then
-        # Only add if not already in the list
         local already=false
         for f in "${FIX_NEEDED[@]}"; do
             [[ "$f" == "$category" ]] && already=true
@@ -45,23 +47,20 @@ auto_fix_mark() {
     fi
 }
 
-# NOTE: -e is intentionally omitted — the check() function uses eval in
-# conditionals that return non-zero for missing/inactive items. With -e
-# the script would exit on the first failing check instead of reporting all.
+# NOTE: -e is intentionally omitted — check() evaluates commands returning
+# non-zero for missing/inactive items so all checks are reported.
 set -uo pipefail
 
-# Iceunit Color Palette (ANSI equivalents)
 CHECK="\033[0;32m✓\033[0m"
 CROSS="\033[0;31m✗\033[0m"
 PENDING="\033[1;35m>\033[0m"
-LABEL="\033[1m"        # Bold
+LABEL="\033[1m"
 DIM="\033[38;5;241m"
 YELLOW="\033[1;33m"
 PURPLE="\033[1;35m"
 HEADER="\033[1;36m"
 RESET="\033[0m"
 
-# Detect real user's home even if running with sudo
 REAL_USER="${SUDO_USER:-${USER:-$(whoami)}}"
 REAL_HOME=$(getent passwd "$REAL_USER" | cut -d: -f6)
 
@@ -70,7 +69,7 @@ check() {
     local software="$2"
     local cmd="$3"
     local status_msg="${4:-}"
-    
+
     if eval "$cmd" >/dev/null 2>&1; then
         printf "  %b %b %b\n" "$CHECK" "${LABEL}${category}${RESET}" "${DIM}(${software})${RESET}"
         return 0
@@ -90,8 +89,7 @@ header() {
 
 # ── 1. PACKAGES ──────────────────────────────────────────────────────────────
 header "Package Verification"
-# Core mandatory packages (excluding optional container choice)
-PKGS=(bc lm_sensors htop btop nvme-cli smartmontools powertop cpupower tlp pipewire pipewire-pulse wireplumber limine efibootmgr refind snapper btrfs-progs cryptsetup git curl wget base-devel ripgrep fd fzf bat eza jq yq neovim tmux zoxide atuin direnv starship python python-pip python-pipx nodejs npm go rust cmake ninja gcc clang mold lazygit github-cli ollama kubectl helm k9s terraform ansible stern dive rsync gitleaks age sops openssh gnupg ufw)
+PKGS=(bc lm_sensors htop btop nvme-cli smartmontools powertop cpupower tlp tlp-pd iwd pipewire pipewire-pulse wireplumber limine efibootmgr refind snapper btrfs-progs cryptsetup git curl wget base-devel ripgrep fd fzf bat eza jq yq neovim tmux zoxide atuin direnv starship python python-pip python-pipx nodejs npm go rust cmake ninja gcc clang mold lazygit github-cli ollama kubectl helm k9s terraform ansible stern dive rsync gitleaks age sops openssh gnupg ufw)
 
 declare -A _INSTALLED
 while IFS= read -r p; do
@@ -113,17 +111,23 @@ else
     auto_fix_mark "packages"
 fi
 
-# Container package check (Mandatory to have at least one)
 if pacman -Qq docker >/dev/null 2>&1 || pacman -Qq podman >/dev/null 2>&1; then
     check "Container Runtime" "Docker/Podman" "true"
 else
     check "Container Runtime" "Docker/Podman" "false" "Install docker or podman"
 fi
 
-# ── 2. DESKTOP FOUNDATION ────────────────────────────────────────────────────
-header "Desktop Foundation"
-check "Display Manager" "GDM" "pacman -Qq gdm" || auto_fix_mark "desktop"
+# ── 2. DESKTOP FOUNDATION (NIRI + DUX SHELL + GREETD) ───────────────────────
+header "Desktop Foundation (Niri + Dux Shell)"
+check "Wayland Compositor" "niri" "pacman -Qq niri" || auto_fix_mark "desktop"
+check "Desktop Shell" "dux-shell" "pacman -Qq dux-shell" || auto_fix_mark "desktop"
+check "X11 Rootless Bridge" "xwayland-satellite" "pacman -Qq xwayland-satellite" || auto_fix_mark "desktop"
+check "Login Greeter" "greetd + tuigreet" "pacman -Qq greetd && pacman -Qq greetd-tuigreet && systemctl is-enabled greetd" || auto_fix_mark "desktop"
+check "Wayland Portals" "xdg-desktop-portal-gnome" "pacman -Qq xdg-desktop-portal-gnome" || auto_fix_mark "desktop"
+check "Niri Config" "config.kdl" "[ -f '$REAL_HOME/.config/niri/config.kdl' ]" || auto_fix_mark "niri"
+check "DMS Autostart" "niri.service.wants/dms.service" "[ -L '$REAL_HOME/.config/systemd/user/niri.service.wants/dms.service' ]" || auto_fix_mark "niri"
 check "Network" "NetworkManager" "systemctl is-active NetworkManager" || auto_fix_mark "desktop"
+check "Wi-Fi Backend" "iwd (NetworkManager)" "[ -f /etc/NetworkManager/conf.d/wifi_backend.conf ]" || auto_fix_mark "wifi"
 check "Fonts" "noto-fonts" "pacman -Qq noto-fonts" || auto_fix_mark "desktop"
 check "Firmware Updates" "fwupd" "pacman -Qq fwupd" || auto_fix_mark "desktop"
 check "CPU Microcode" "intel-ucode" "pacman -Qq intel-ucode" || auto_fix_mark "desktop"
@@ -134,7 +138,6 @@ check "Bluetooth" "bluetooth.service" "systemctl is-enabled bluetooth" || auto_f
 header "Service Verification"
 check "Thermal Control" "mbpfan" "systemctl is-active mbpfan" || auto_fix_mark "thermal"
 
-# TLP vs PPD check: Success if TLP is active OR if PPD is masked
 TLP_ACTIVE="systemctl is-active tlp"
 PPD_MASKED="systemctl is-enabled power-profiles-daemon | grep -q masked"
 if eval "$TLP_ACTIVE" >/dev/null 2>&1; then
@@ -145,9 +148,9 @@ else
     check "Power Management" "TLP" "false" "TLP recommended"
 fi
 
+check "Power Profiles Bridge" "tlp-pd" "systemctl is-enabled tlp-pd" || auto_fix_mark "optimise"
 check "Security" "UFW Firewall" "systemctl is-active ufw"
 
-# Containers check
 if systemctl is-active docker >/dev/null 2>&1; then
     check "Containers" "Docker" "true"
 elif systemctl is-active podman >/dev/null 2>&1 || systemctl is-active podman.socket >/dev/null 2>&1; then
@@ -160,13 +163,14 @@ fi
 
 # ── 4. OPTIMISATION ──────────────────────────────────────────────────────────
 header "Hardware Optimisation"
-check "T2 Driver" "apple-bce" "lsmod | grep -q apple_bce"
+check "T2 Driver" "apple_bce / t2bce" "lsmod | grep -qE 'apple_bce|t2bce'"
 check "SSD Health" "NVMe TRIM" "findmnt -no OPTIONS / | grep -q 'discard=async'"
 check "Thermal Curve" "/etc/mbpfan.conf" "[ -f /etc/mbpfan.conf ]" || auto_fix_mark "thermal"
 check "System Performance" "Sysctl Tweaks" "[ -f /etc/sysctl.d/99-macbook-air-2020.conf ]" || auto_fix_mark "optimise"
 check "Power Profile" "TLP Config" "[ -f /etc/tlp.d/10-macbook-air-2020.conf ]" || auto_fix_mark "optimise"
+check "Wi-Fi Offload Quirk" "/etc/modprobe.d/brcmfmac.conf" "[ -f /etc/modprobe.d/brcmfmac.conf ]" || auto_fix_mark "wifi"
+check "Keyboard Function Row" "/etc/modprobe.d/hid_apple.conf" "[ -f /etc/modprobe.d/hid_apple.conf ]" || auto_fix_mark "optimise"
 
-# Intelligent kernel check
 KERNEL_SET="grep -q 'intel_idle.max_cstate=4' /etc/kernel/cmdline"
 KERNEL_ACTIVE="grep -q 'intel_idle.max_cstate=4' /proc/cmdline"
 if eval "$KERNEL_ACTIVE" >/dev/null 2>&1; then
@@ -184,7 +188,7 @@ check "Clock Sync" "RTC UTC" "timedatectl show --property=LocalRTC --value 2>/de
 # ── 5. FIRMWARE & STORAGE ────────────────────────────────────────────────────
 header "Firmware & Storage"
 check "Wi-Fi Driver" "BCM4377b" "[ -f /lib/firmware/brcm/brcmfmac4377b3-pcie.apple,fiji.bin ]"
-check "Interface" "wlan0" "ip link show wlan0"
+check "Interface" "wlan0 / wlp" "ip link show | grep -qE 'wlan|wlp'"
 check "Bluetooth Driver" "BRCM4377" "[ -f /lib/firmware/brcm/brcmbt4377b3-apple,formosa.bin ]"
 
 VAULT_FOUND=0
@@ -207,7 +211,7 @@ check "Git GPG Signing" "commit.gpgsign" "[[ \$(git config --get commit.gpgsign 
 
 # ── 7. APPLICATION SUITE ─────────────────────────────────────────────────────
 header "Application Suite"
-APPS=(google-chrome brave-bin libreoffice-fresh loupe gnome-screenshot vlc ghostty zed extension-manager virt-manager nautilus)
+APPS=(google-chrome brave-bin libreoffice-fresh loupe grim slurp vlc ghostty zed virt-manager nautilus)
 declare -A _INST_APPS
 while IFS= read -r p; do
     [[ -n "$p" ]] && _INST_APPS["$p"]=1

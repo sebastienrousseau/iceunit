@@ -331,6 +331,13 @@ export default defineConfig({
     // Parse changelog entries
     const changelogEntries = [
       {
+        title: 'v0.0.3 — December 2026',
+        date: new Date('2026-12-29'),
+        description:
+          'Migrated desktop stack from GNOME to Niri + Dux Shell (dux-shell) + greetd-tuigreet, added dual apple_bce/t2bce driver support, BCM4377b offload fix with iwd backend, tlp-pd D-Bus power profiles, and hid_apple fnmode=1.',
+        link: `${SITE_URL}/changelog#v0-0-3`,
+      },
+      {
         title: 'v0.0.2 — April 2026',
         date: new Date('2026-04-01'),
         description:
@@ -395,6 +402,8 @@ export default defineConfig({
         text: 'Resources',
         items: [
           { text: 'CachyOS Wiki', link: 'https://wiki.cachyos.org' },
+          { text: 'Niri Compositor', link: 'https://github.com/YaLTeR/niri' },
+          { text: 'Dux Shell Docs', link: 'https://duxlabs.dev' },
           { text: 'T2 Linux Project', link: 'https://t2linux.org' },
           {
             text: 'arch-mact2 Mirror',
@@ -493,8 +502,8 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/workstation/overview' },
             { text: '05 · Desktop Base', link: '/workstation/05-desktop-base' },
+            { text: '10 · Niri & Dux Shell', link: '/workstation/10-niri-setup' },
             { text: '00 · AI Dev Stack', link: '/workstation/00-ai-dev-workstation' },
-            { text: '10 · GNOME Speed', link: '/workstation/10-gnome-productivity' },
             { text: '20 · DevOps Tools', link: '/workstation/20-devops-tools' },
             { text: '30 · Security Tools', link: '/workstation/30-security-tools' },
             { text: '40 · Dotfiles Link', link: '/workstation/40-dotfiles-link' },
@@ -521,8 +530,8 @@ export default defineConfig({
     // ── Footer ────────────────────────────────────────────────────────────
     footer: {
       message:
-        'Released under the MIT License. <a href="/accessibility">Accessibility</a> · <a href="/privacy">Privacy</a>',
-      copyright: `Copyright © ${new Date().getFullYear()} IceUnit (ICU)`,
+        'Released under Apache-2.0 OR MIT. <a href="/accessibility">Accessibility</a> · <a href="/privacy">Privacy</a>',
+      copyright: `© ${new Date().getFullYear()} <a href="https://sebastienrousseau.com/" rel="author">Sebastien Rousseau</a> · Iceunit (ICU)`,
     },
 
     // ── Social links ──────────────────────────────────────────────────────

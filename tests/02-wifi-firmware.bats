@@ -99,6 +99,37 @@ teardown() {
     [[ "$output" == *"No Bluetooth interface"* ]]
 }
 
+# ── configure_wifi_backend ───────────────────────────────────────────────────
+
+@test "configure: writes brcmfmac offload quirk and NetworkManager iwd backend" {
+    mock_command systemctl 0
+    mock_command pacman 0
+
+    run configure_wifi_backend
+
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP}/etc/modprobe.d/brcmfmac.conf" ]
+    grep -q "feature_disable=0x82000" "${TEST_TEMP}/etc/modprobe.d/brcmfmac.conf"
+    [ -f "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf" ]
+    grep -q "wifi.backend=iwd" "${TEST_TEMP}/etc/NetworkManager/conf.d/wifi_backend.conf"
+}
+
+@test "usage: includes live-iso and macos-cache subcommands" {
+    run usage
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"live-iso"* ]]
+    [[ "$output" == *"macos-cache"* ]]
+}
+
+@test "macos-cache: downloads and caches firmware in dry-run mode" {
+    DRY_RUN=true
+    run cache_firmware_macos
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Firmware cached to EFI"* ]]
+}
+
 # ── backup_firmware ──────────────────────────────────────────────────────────
 
 @test "backup: creates backup directory and manifest" {

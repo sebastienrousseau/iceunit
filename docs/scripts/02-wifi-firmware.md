@@ -37,10 +37,11 @@ bash scripts/02-wifi-firmware.sh --help
 
 | Command | Root | Description |
 |---|---|---|
-| `verify` | No | Check that all required firmware files are present and test Wi-Fi/BT interfaces |
+| `verify` | No | Check firmware files, Wi-Fi/BT interfaces, `brcmfmac.conf`, and `iwd` backend |
+| `configure` | Yes | Write `/etc/modprobe.d/brcmfmac.conf` (`feature_disable=0x82000`) and NetworkManager `iwd` backend |
 | `backup` | No | Copy firmware files to `~/.config/firmware-backup/brcm/` with a manifest |
-| `restore` | Yes | Restore firmware from the backup directory and reload `brcmfmac` |
-| `install-pkg` | Yes | Download and install the `apple-bcm-firmware` package from the arch-mact2 mirror |
+| `restore` | Yes | Restore firmware from the backup directory, apply stability configs, and reload `brcmfmac` |
+| `install-pkg` | Yes | Download `apple-bcm-firmware` from `arch-mact2` (SHA-256 verified) and apply stability configs |
 | `guide` | No | Display the macOS firmware extraction guide for fresh installs |
 
 ## Firmware Files

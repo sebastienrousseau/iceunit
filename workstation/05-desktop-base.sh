@@ -3,34 +3,30 @@
 # 05-desktop-base.sh
 # Desktop Foundation for MacBook Air 2020 (MacBookAir9,1) on CachyOS
 #
-# Problem: The core hardware scripts (00–08) assume a working GNOME
-#          desktop, but never install the desktop environment itself,
-#          display manager, fonts, firmware updater, CPU microcode,
-#          or essential timers (fstrim, paccache).
-#
-# This script bridges that gap — ensuring the desktop foundation is
-# fully installed and enabled before workstation modules run.
-#
-# Hardware confirmed:
-#   Model:   MacBook Air 2020 (MacBookAir9,1) — NO Touch Bar
-#   CPU:     Intel Core i5-1030NG7 (Ice Lake) — intel-ucode required
-#   Kernel:  6.19.x-cachyos  |  Driver: apple_bce (T2 bridge)
-#   Boot:    Limine (not GRUB)
+# Stack:
+#   Compositor: Niri (scrollable-tiling Wayland compositor) + xwayland-satellite
+#   Shell:      Dux Shell (dux-shell / dms) + Matugen Material 3 theming
+#   Greeter:    greetd + greetd-tuigreet (fast TUI login -> niri-session)
+#   Network:    NetworkManager with iwd Wi-Fi backend (T2 BCM4377b stability)
+#   Audio:      PipeWire + WirePlumber
+#   Hardware:   intel-ucode, fwupd, bluez, brightnessctl (video/input groups)
 # =============================================================================
 
 set -Eeuo pipefail
 
 DRY_RUN=false
 for arg in "$@"; do
-    [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
-    [[ "$arg" == "--help" || "$arg" == "-h" ]] && {
-        echo "Usage: sudo bash $0 [--dry-run] [--help]"
-        echo "Install and enable desktop foundation packages and services."
-        exit 0
-    }
+    case "$arg" in
+        --dry-run) DRY_RUN=true ;;
+        --yes) ;;
+        --help|-h)
+            echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
+            echo "Install and enable Niri, Dux Shell, greetd-tuigreet, and desktop services."
+            exit 0
+            ;;
+    esac
 done
 
-# Wrapper for destructive commands
 dryrun() {
     if $DRY_RUN; then
         echo "[DRY-RUN] $*"
@@ -39,7 +35,6 @@ dryrun() {
     fi
 }
 
-# ── Colour helpers ────────────────────────────────────────────────────────────
 RED='\033[0;31m'; YELLOW='\033[1;33m'; GREEN='\033[0;32m'
 CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'
 
@@ -61,42 +56,106 @@ require_root() {
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
-# ── 1. Desktop Environment ───────────────────────────────────────────────────
-install_desktop() {
-    header "Desktop Environment"
-
-    local de_pkgs=(gnome gdm)
+# ── Pre-batch all missing desktop packages in a single pacman transaction ────
+batch_install_all_desktop_pkgs() {
+    local all_pkgs=(
+        niri dux-shell xwayland-satellite xorg-xwayland greetd greetd-tuigreet
+        xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+        gnome-keyring libsecret wl-clipboard cliphist wtype brightnessctl
+        matugen cava qt6-multimedia-ffmpeg qt6ct networkmanager iwd
+        pipewire pipewire-pulse wireplumber xdg-user-dirs
+        noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation ttf-jetbrains-mono-nerd
+        fwupd intel-ucode pacman-contrib bluez bluez-utils
+    )
+    if pacman -Qq "${all_pkgs[@]}" >/dev/null 2>&1; then
+        return 0
+    fi
     local missing=()
+    for pkg in "${all_pkgs[@]}"; do
+        pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        header "Batch Provisioning Desktop Packages (${#missing[@]} missing)"
+        dryrun pacman -S --needed --noconfirm "${missing[@]}"
+    fi
+}
 
+# ── 1. Niri + Dux Shell + Wayland Stack ──────────────────────────────────────
+install_desktop() {
+    header "Desktop Environment (Niri + Dux Shell)"
+
+    local de_pkgs=(
+        niri
+        dux-shell
+        xwayland-satellite
+        xorg-xwayland
+        greetd
+        greetd-tuigreet
+        xdg-desktop-portal
+        xdg-desktop-portal-gnome
+        xdg-desktop-portal-gtk
+        gnome-keyring
+        libsecret
+        wl-clipboard
+        cliphist
+        wtype
+        brightnessctl
+        matugen
+        cava
+        qt6-multimedia-ffmpeg
+        qt6ct
+    )
+    if pacman -Qq "${de_pkgs[@]}" >/dev/null 2>&1; then
+        success "Niri, Dux Shell, and Wayland components already installed"
+        mark_skipped "desktop-environment"
+        return
+    fi
+
+    local missing=()
     for pkg in "${de_pkgs[@]}"; do
         if ! pacman -Qq "$pkg" >/dev/null 2>&1; then
             missing+=("$pkg")
         fi
     done
 
-    if [[ ${#missing[@]} -eq 0 ]]; then
-        success "GNOME and GDM already installed"
-        mark_skipped "desktop-environment"
-        return
-    fi
-
-    info "Installing desktop environment: ${missing[*]}"
+    info "Installing Niri + Dux Shell stack: ${missing[*]}"
     dryrun pacman -S --needed --noconfirm "${missing[@]}"
-    success "Desktop environment installed"
+    success "Niri and Dux Shell stack installed"
     mark_applied "desktop-environment"
 }
 
-# ── 2. NetworkManager ────────────────────────────────────────────────────────
+# ── 2. NetworkManager + iwd Backend ──────────────────────────────────────────
 setup_networkmanager() {
-    header "NetworkManager"
+    header "NetworkManager (with iwd Wi-Fi backend)"
 
-    if ! pacman -Qq networkmanager >/dev/null 2>&1; then
-        info "Installing NetworkManager..."
-        dryrun pacman -S --needed --noconfirm networkmanager
+    local net_pkgs=(networkmanager iwd)
+    local missing=()
+    for pkg in "${net_pkgs[@]}"; do
+        if ! pacman -Qq "$pkg" >/dev/null 2>&1; then
+            missing+=("$pkg")
+        fi
+    done
+
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        info "Installing NetworkManager & iwd: ${missing[*]}"
+        dryrun pacman -S --needed --noconfirm "${missing[@]}"
         mark_applied "networkmanager-install"
     else
-        success "NetworkManager already installed"
+        success "NetworkManager and iwd already installed"
     fi
+
+    dryrun mkdir -p /etc/NetworkManager/conf.d
+    if [[ ! -f /etc/NetworkManager/conf.d/wifi_backend.conf ]]; then
+        dryrun tee /etc/NetworkManager/conf.d/wifi_backend.conf > /dev/null << 'EOF'
+# Use iwd instead of wpa_supplicant for Apple T2 Broadcom BCM4377b stability
+[device]
+wifi.backend=iwd
+EOF
+        success "Configured NetworkManager to use iwd backend"
+        mark_applied "networkmanager-iwd-backend"
+    fi
+
+    dryrun systemctl enable --now iwd 2>/dev/null || true
 
     if systemctl is-enabled NetworkManager >/dev/null 2>&1; then
         success "NetworkManager already enabled"
@@ -134,9 +193,9 @@ setup_audio() {
     mark_applied "pipewire"
 }
 
-# ── 4. XDG User Directories ─────────────────────────────────────────────────
+# ── 4. XDG User Directories & Hardware Groups ────────────────────────────────
 setup_xdg_dirs() {
-    header "XDG User Directories"
+    header "XDG User Directories & Backlight Groups"
 
     if ! pacman -Qq xdg-user-dirs >/dev/null 2>&1; then
         info "Installing xdg-user-dirs..."
@@ -146,10 +205,13 @@ setup_xdg_dirs() {
         success "xdg-user-dirs already installed"
     fi
 
-    # Create standard user directories
     if [[ -n "${SUDO_USER:-}" ]]; then
         info "Initialising XDG directories for ${SUDO_USER}..."
         dryrun sudo -u "$SUDO_USER" xdg-user-dirs-update
+        if command -v usermod >/dev/null 2>&1; then
+            info "Adding ${SUDO_USER} to video,input groups for brightnessctl..."
+            dryrun usermod -aG video,input "$SUDO_USER" || true
+        fi
         mark_applied "xdg-dirs-init"
     fi
 }
@@ -158,7 +220,13 @@ setup_xdg_dirs() {
 install_fonts() {
     header "Fonts"
 
-    local font_pkgs=(noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation)
+    local font_pkgs=(
+        noto-fonts
+        noto-fonts-emoji
+        ttf-dejavu
+        ttf-liberation
+        ttf-jetbrains-mono-nerd
+    )
     local missing=()
 
     for pkg in "${font_pkgs[@]}"; do
@@ -236,7 +304,6 @@ setup_maintenance_utils() {
 enable_timers() {
     header "System Timers"
 
-    # fstrim.timer — periodic SSD TRIM
     if systemctl is-enabled fstrim.timer >/dev/null 2>&1; then
         success "fstrim.timer already enabled"
         mark_skipped "fstrim-timer"
@@ -247,12 +314,11 @@ enable_timers() {
         mark_applied "fstrim-timer"
     fi
 
-    # paccache.timer — weekly package cache cleanup
     if systemctl is-enabled paccache.timer >/dev/null 2>&1; then
         success "paccache.timer already enabled"
         mark_skipped "paccache-timer"
     else
-        if systemctl list-unit-files | grep -q "^paccache.timer"; then
+        if grep -q "^paccache.timer" < <(systemctl list-unit-files); then
             info "Enabling paccache.timer for weekly cache cleanup..."
             dryrun systemctl enable --now paccache.timer
             success "paccache.timer enabled"
@@ -287,24 +353,76 @@ enable_bluetooth() {
     fi
 }
 
-# ── 11. GDM Enablement ───────────────────────────────────────────────────────
-enable_gdm() {
-    header "Display Manager"
+# ── 11. Greetd + Tuigreet & Lid-Close Suspend ────────────────────────────────
+setup_greetd() {
+    header "Login Greeter (greetd + tuigreet)"
 
-    if ! pacman -Qq gdm >/dev/null 2>&1; then
-        skip "GDM not installed — install desktop environment first"
-        mark_skipped "gdm-enable"
+    if ! $DRY_RUN && ! pacman -Qq greetd >/dev/null 2>&1; then
+        skip "greetd not installed — install desktop environment first"
+        mark_skipped "greetd-enable"
         return
     fi
 
-    if systemctl is-enabled gdm >/dev/null 2>&1; then
-        success "GDM already enabled"
-        mark_skipped "gdm-enable"
+    # Disable conflicting display managers if previously enabled
+    for dm in gdm sddm lightdm ly; do
+        if systemctl is-enabled "${dm}.service" >/dev/null 2>&1; then
+            info "Disabling conflicting display manager: ${dm}.service"
+            dryrun systemctl disable "${dm}.service" || true
+        fi
+    done
+
+    dryrun mkdir -p /etc/greetd
+    if [[ -f /etc/greetd/config.toml ]] && ! $DRY_RUN; then
+        cp /etc/greetd/config.toml /etc/greetd/config.toml.bak
+    fi
+
+    dryrun tee /etc/greetd/config.toml > /dev/null << 'EOF'
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --asterisks --remember --remember-session --sessions /usr/share/wayland-sessions --cmd niri-session"
+user = "greeter"
+EOF
+    success "greetd configured with tuigreet -> niri-session (/etc/greetd/config.toml)"
+
+    # Ensure PAM unlocks gnome-keyring on greetd login
+    if [[ -f /etc/pam.d/greetd ]] && ! grep -q "pam_gnome_keyring.so" /etc/pam.d/greetd 2>/dev/null; then
+        info "Configuring /etc/pam.d/greetd for automatic gnome-keyring unlock..."
+        if ! $DRY_RUN; then
+            cp /etc/pam.d/greetd /etc/pam.d/greetd.bak
+            cat > /etc/pam.d/greetd << 'EOF'
+#%PAM-1.0
+auth       required     pam_securetty.so
+auth       requisite    pam_nologin.so
+auth       include      system-local-login
+auth       optional     pam_gnome_keyring.so
+account    include      system-local-login
+password   include      system-local-login
+session    include      system-local-login
+session    optional     pam_gnome_keyring.so auto_start
+EOF
+        else
+            echo "[DRY-RUN] configure pam_gnome_keyring.so in /etc/pam.d/greetd"
+        fi
+    fi
+
+    # Configure logind lid-close suspend (paired with Niri lid-close DMS lock)
+    dryrun mkdir -p /etc/systemd/logind.conf.d
+    dryrun tee /etc/systemd/logind.conf.d/10-macbook-lid.conf > /dev/null << 'EOF'
+[Login]
+HandleLidSwitch=suspend
+HandleLidSwitchExternalPower=suspend
+EOF
+
+    if systemctl is-enabled greetd >/dev/null 2>&1; then
+        success "greetd already enabled"
+        mark_skipped "greetd-enable"
     else
-        info "Enabling GDM..."
-        dryrun systemctl enable gdm
-        success "GDM enabled (will start on next reboot)"
-        mark_applied "gdm-enable"
+        info "Enabling greetd..."
+        dryrun systemctl enable greetd
+        success "greetd enabled (will start on next reboot)"
+        mark_applied "greetd-enable"
     fi
 }
 
@@ -330,25 +448,31 @@ print_summary() {
     success "Desktop base setup complete"
 }
 
-# ── Entry point ──────────────────────────────────────────────────────────────
-case "${1:-}" in
-    --dry-run|--help|-h|"")
-        require_root
-        install_desktop
-        setup_networkmanager
-        setup_audio
-        setup_xdg_dirs
-        install_fonts
-        setup_fwupd
-        install_microcode
-        setup_maintenance_utils
-        enable_timers
-        enable_bluetooth
-        enable_gdm
-        print_summary
-        ;;
-    *)
-        echo "Usage: sudo bash $0 [--dry-run] [--help]"
-        exit 1
-        ;;
-esac
+# ── Main ─────────────────────────────────────────────────────────────────────
+main() {
+    for arg in "$@"; do
+        case "$arg" in
+            --dry-run|--yes|--help|-h) ;;
+            *)
+                echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
+                exit 1
+                ;;
+        esac
+    done
+    require_root
+    batch_install_all_desktop_pkgs
+    install_desktop
+    setup_networkmanager
+    setup_audio
+    setup_xdg_dirs
+    install_fonts
+    setup_fwupd
+    install_microcode
+    setup_maintenance_utils
+    enable_timers
+    enable_bluetooth
+    setup_greetd
+    print_summary
+}
+
+main "$@"

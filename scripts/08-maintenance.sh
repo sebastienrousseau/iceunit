@@ -22,10 +22,12 @@
 set -Eeuo pipefail
 
 DRY_RUN=false
+UNATTENDED_INSTALL=false
 for arg in "$@"; do
     [[ "$arg" == "--dry-run" ]] && DRY_RUN=true
+    [[ "$arg" == "--yes" ]] && UNATTENDED_INSTALL=true
     [[ "$arg" == "--help" || "$arg" == "-h" ]] && {
-        echo "Usage: sudo bash $0 [--dry-run] [--help]"
+        echo "Usage: sudo bash $0 [--dry-run] [--yes] [--help]"
         echo "Periodic maintenance for MacBook Air 2020 on CachyOS."
         exit 0
     }
@@ -58,12 +60,19 @@ mark_applied() { APPLIED+=("$1"); }
 mark_skipped() { SKIPPED+=("$1"); }
 
 require_root() {
+    $DRY_RUN && return 0
     [[ $EUID -eq 0 ]] || error "Run with sudo: sudo bash $0"
 }
 
 # ── 1. System Upgrade ────────────────────────────────────────────────────────
 system_upgrade() {
     header "System Upgrade"
+
+    if $UNATTENDED_INSTALL; then
+        skip "Unattended installer run — packages already synced in phase 00"
+        mark_skipped "system-upgrade"
+        return
+    fi
 
     # Skip ranking if mirrorlist was refreshed within the last 24 hours
     local _mirrorlist="/etc/pacman.d/mirrorlist"
@@ -108,11 +117,15 @@ system_upgrade() {
 t2_health() {
     header "T2 Hardware Health"
 
-    # Check apple_bce module (T2 bridge for keyboard/trackpad/audio)
-    if lsmod | grep -q apple_bce; then
+    # Check T2 bridge module (apple_bce on older kernels, t2bce_* on modern kernels)
+    local loaded_mods
+    loaded_mods="$(lsmod)"
+    if grep -q "t2bce" <<< "$loaded_mods"; then
+        success "t2bce module stack loaded (T2 bridge active)"
+    elif grep -q "apple_bce" <<< "$loaded_mods"; then
         success "apple_bce module loaded (T2 bridge active)"
     else
-        warn "apple_bce module NOT loaded — keyboard/trackpad may not work after reboot"
+        warn "apple_bce module NOT loaded (nor t2bce) — keyboard/trackpad may not work after reboot"
     fi
 
     # Check mbpfan service

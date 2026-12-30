@@ -1,14 +1,14 @@
 ---
-description: Complete guide to installing and optimising CachyOS on the 2020 Intel MacBook Air with T2 chip. Thermal fixes, Wi-Fi firmware, encrypted vault, and Limine bootloader.
+description: Complete guide to installing and optimising CachyOS with Niri and Dux Shell on the 2020 Intel MacBook Air with T2 chip.
 layout: home
 
 hero:
-  name: "CachyOS"
-  text: "on MacBook Air 2020"
-  tagline: Complete guide to installing and optimising CachyOS on the Intel MacBook Air (MacBookAir9,1) with T2 chip support. Field-tested, production-ready.
+  name: "Iceunit"
+  text: "CachyOS + Niri + Dux Shell"
+  tagline: Complete guide and automation suite for the 2020 Intel MacBook Air (MacBookAir9,1) with Apple T2 chip. Scrollable Wayland tiling, Material 3 shell, and hardware-tuned reliability.
   image:
     src: /hero-macbook.svg
-    alt: MacBook Air with CachyOS
+    alt: MacBook Air with CachyOS, Niri, and Dux Shell
   actions:
     - theme: brand
       text: Get Started
@@ -18,36 +18,32 @@ hero:
       link: /scripts/overview
     - theme: alt
       text: GitHub
-      link: https://github.com/sebastienrousseau/cachyos-macbook-intel-2020
+      link: https://github.com/sebastienrousseau/iceunit
 
 features:
+  - icon: 🪟
+    title: Niri + Dux Shell
+    details: Scrollable-tiling Wayland compositor tuned for the 2560x1600 Retina display (1.6x scale), paired with Dux Shell (dms) Material 3 theming and greetd-tuigreet.
+
   - icon: 🌡️
     title: Thermal Fixed
-    details: mbpfan configured with correct Apple SMC sensor paths. Fan ramps from 2700 to 8000 RPM based on real temperatures — no more 100°C at idle.
+    details: mbpfan configured for the APP0001:00 ACPI fan path with conflict protection against t2fanrd. Fan ramps from 2700 to 8000 RPM based on real core temperatures.
 
   - icon: 📡
     title: Wi-Fi & Bluetooth
-    details: Broadcom BCM4377b firmware extracted and verified. Both brcmfmac and hci_bcm4377 working out of the box with backup and restore scripts.
+    details: Broadcom BCM4377b firmware management paired with the brcmfmac offload fix (feature_disable=0x82000) and NetworkManager iwd backend for rock-solid 5 GHz Wi-Fi.
 
   - icon: 🔐
     title: Encrypted Vault
-    details: LUKS2-encrypted BTRFS loopback container for source code. Simple mount/unmount scripts for daily use, fully documented setup for new users.
+    details: LUKS2-encrypted BTRFS loopback container for source code mounted at ~/Code, with automatic LUKS header backup.
 
   - icon: 🥾
     title: Limine Bootloader
-    details: Limine 10.8.2 with limine-snapper-sync. Boot from any of your BTRFS snapshots directly from the boot menu. rEFInd optional dual-boot support.
+    details: Limine with limine-snapper-sync for instant BTRFS snapshot booting and optional rEFInd dual-boot support alongside macOS.
 
   - icon: ⚡
-    title: Ice Lake Optimised
-    details: Kernel parameters, TLP power profiles, and PipeWire audio tuned specifically for the Intel Core i5-1030NG7 and Apple T2 BCE bridge.
-
-  - icon: 🐚
-    title: Fish Shell Compatible
-    details: All scripts use find instead of globs — tested and working from fish, bash, and zsh. No surprises when running from your preferred shell.
-
-  - icon: 🛠️
-    title: Workstation Provisioning
-    details: Complete workstation setup for AI, DevOps, and Security. From Neovim and Docker to Kubernetes and encrypted secrets management.
+    title: Ice Lake & T2 Tuned
+    details: Supports both apple_bce and modular t2bce kernel drivers, intel_iommu=on iommu=pt, TLP + tlp-pd D-Bus power profiles, PipeWire audio, and hid_apple fnmode=1.
 ---
 
 <p align="center">

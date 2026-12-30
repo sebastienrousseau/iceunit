@@ -1,0 +1,30 @@
+# Maintainer: Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+pkgname=iceunit
+pkgver=0.0.3
+pkgrel=1
+pkgdesc="CachyOS hardware enablement and Niri + Dux Shell workstation installer for MacBookAir9,1 (T2)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/sebastienrousseau/iceunit"
+license=('Apache-2.0' 'MIT')
+depends=('bash')
+makedepends=('go>=1.25.0')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  CGO_ENABLED=0 make -f GNUmakefile all VERSION="${pkgver}"
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  go -C installer test -count=1 ./...
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  make -f GNUmakefile DESTDIR="${pkgdir}" PREFIX=/usr install
+}

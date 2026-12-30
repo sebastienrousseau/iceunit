@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "iceunit"
+abstract: >-
+  Idempotent hardware enablement, thermal control, Wi-Fi firmware recovery,
+  and Niri + Dux Shell Wayland provisioning for CachyOS on the 2020 Intel
+  MacBook Air (MacBookAir9,1) with the Apple T2 security chip, shipped with
+  a static Go TUI installer, SLSA provenance, Sigstore signatures, and SBOMs.
+type: software
+authors:
+  - family-names: Rousseau
+    given-names: Sebastien
+    email: sebastienrousseau@users.noreply.github.com
+repository-code: "https://github.com/sebastienrousseau/iceunit"
+url: "https://iceunit.com/"
+license:
+  - Apache-2.0
+  - MIT
+version: 0.0.3
+date-released: "2026-12-29"
+keywords:
+  - cachyos
+  - macbook-air-2020
+  - apple-t2
+  - niri
+  - dux-shell
+  - wayland
+  - linux-hardware
+  - shell
+  - bubbletea
+  - slsa
