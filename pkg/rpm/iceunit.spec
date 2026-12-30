@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
 Name:           iceunit
-Version:        0.0.3
+Version:        0.0.4
 Release:        1%{?dist}
 Summary:        CachyOS T2 hardware and Niri + Dux Shell installer for MacBookAir9,1
 License:        Apache-2.0 OR MIT

@@ -4,8 +4,8 @@
 class Iceunit < Formula
   desc "CachyOS T2 hardware enablement and Niri + Dux Shell installer for MacBookAir9,1"
   homepage "https://iceunit.com/"
-  url "https://github.com/sebastienrousseau/iceunit/archive/refs/tags/v0.0.3.tar.gz"
-  version "0.0.3"
+  url "https://github.com/sebastienrousseau/iceunit/archive/refs/tags/v0.0.4.tar.gz"
+  version "0.0.4"
   license any_of: ["Apache-2.0", "MIT"]
 
   depends_on "go" => :build

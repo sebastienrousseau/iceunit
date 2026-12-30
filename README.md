@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/sebastienrousseau/iceunit/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/sebastienrousseau/iceunit/tests.yml?branch=main&style=for-the-badge&logo=github&label=Build" alt="Build" height="28" /></a>
-  <a href="https://github.com/sebastienrousseau/iceunit/releases"><img src="https://img.shields.io/badge/release-v0.0.3-fc8d62?style=for-the-badge&color=fc8d62&logo=github" alt="Release" height="28" /></a>
+  <a href="https://github.com/sebastienrousseau/iceunit/releases"><img src="https://img.shields.io/badge/release-v0.0.4-fc8d62?style=for-the-badge&color=fc8d62&logo=github" alt="Release" height="28" /></a>
   <a href="https://iceunit.com/"><img src="https://img.shields.io/badge/docs-iceunit.com-555555?style=for-the-badge&labelColor=555555&logo=markdown" alt="Docs" height="28" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/iceunit"><img src="https://img.shields.io/ossf-scorecard/github.com/sebastienrousseau/iceunit?style=for-the-badge&label=OpenSSF%20Scorecard&logo=openssf" alt="OpenSSF Scorecard" height="28" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0_OR_MIT-blue.svg?style=for-the-badge" alt="License: Apache-2.0 OR MIT" height="28" /></a>
@@ -83,9 +83,9 @@ Download the verified static archive for `linux-amd64`, `linux-arm64`,
 verify provenance per [`pkg/VERIFY.md`](pkg/VERIFY.md):
 
 ```bash
-gh attestation verify iceunit-0.0.3-linux-amd64.tar.gz --owner sebastienrousseau
-tar -xzf iceunit-0.0.3-linux-amd64.tar.gz
-sudo make -C iceunit-0.0.3-linux-amd64 -f GNUmakefile PREFIX=/usr/local install
+gh attestation verify iceunit-0.0.4-linux-amd64.tar.gz --owner sebastienrousseau
+tar -xzf iceunit-0.0.4-linux-amd64.tar.gz
+sudo make -C iceunit-0.0.4-linux-amd64 -f GNUmakefile PREFIX=/usr/local install
 iceunit --version
 ```
 
@@ -407,7 +407,7 @@ make test-integration    # Run privileged Arch Linux integration suite
   or email `sebastienrousseau@users.noreply.github.com` (48-hour acknowledgement
   SLA; see [`SECURITY.md`](SECURITY.md)).
 - **Signed Commits & Tags**: all commits and tags are signed with SSH keys listed
-  in [`KEYS.asc`](KEYS.asc) (`git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.3`).
+  in [`KEYS.asc`](KEYS.asc) (`git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.4`).
 - **Release Provenance**: every release ships `SHA256SUMS`, keyless Sigstore
   (`cosign`) bundles, GitHub SLSA build provenance attestations, and a CycloneDX
   1.5 JSON SBOM (`make sbom`); verification instructions live in

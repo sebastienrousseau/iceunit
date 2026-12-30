@@ -17,8 +17,8 @@ latest release on `main` receives security fixes:
 
 | Version | Supported |
 | :--- | :--- |
-| `0.0.3` (`main` / latest) | Yes |
-| `<= 0.0.2` (and legacy `1.x` tags) | No |
+| `0.0.4` (`main` / latest) | Yes |
+| `<= 0.0.3` (and legacy `1.x` tags) | No |
 
 ## Reporting a Vulnerability
 
@@ -41,7 +41,7 @@ vulnerabilities.
 
 - **Signed git history**: Every commit and release tag is signed with an SSH
   key published in [`KEYS.asc`](KEYS.asc). Verify tags locally with
-  `git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.3`.
+  `git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.4`.
 - **SLSA provenance & Sigstore**: Release archives carry GitHub SLSA build
   provenance attestations (`gh attestation verify <file> --owner sebastienrousseau`),
   keyless Sigstore signatures, `SHA256SUMS`, and CycloneDX SBOMs. Full commands

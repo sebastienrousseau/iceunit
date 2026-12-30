@@ -10,7 +10,7 @@
 #   make DESTDIR=/tmp/stage install
 #                              stage into a packaging root (AUR, deb, rpm, brew, nix)
 
-VERSION ?= 0.0.3
+VERSION ?= 0.0.4
 PREFIX ?= /usr/local
 DESTDIR ?=
 BINDIR ?= $(PREFIX)/bin

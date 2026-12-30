@@ -12,7 +12,7 @@ build provenance attestations.
 ```bash
 git clone https://github.com/sebastienrousseau/iceunit.git
 cd iceunit
-git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.3
+git -c gpg.ssh.allowedSignersFile=KEYS.asc tag -v v0.0.4
 ```
 
 Cross-check the key fingerprint against GitHub's public signing-key API:
@@ -36,13 +36,13 @@ Verify that the archive was built cleanly on GitHub Actions from
 `sebastienrousseau/iceunit`:
 
 ```bash
-gh attestation verify iceunit-0.0.3-linux-amd64.tar.gz --owner sebastienrousseau
+gh attestation verify iceunit-0.0.4-linux-amd64.tar.gz --owner sebastienrousseau
 ```
 
 Offline verification using the attached `.intoto.jsonl` bundle:
 
 ```bash
-gh attestation verify iceunit-0.0.3-linux-amd64.tar.gz \
+gh attestation verify iceunit-0.0.4-linux-amd64.tar.gz \
   --owner sebastienrousseau \
   --bundle SHA256SUMS.intoto.jsonl
 ```

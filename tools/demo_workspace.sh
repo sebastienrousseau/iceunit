@@ -18,7 +18,7 @@ mkdir -p "${STAGE_DIR}/bin" \
          "${STAGE_DIR}/iceunit"
 
 if [[ ! -x "${ROOT_DIR}/build/bin/iceunit" ]]; then
-    make -C "${ROOT_DIR}" -f GNUmakefile build-bin VERSION=0.0.3 >/dev/null
+    make -C "${ROOT_DIR}" -f GNUmakefile build-bin VERSION=0.0.4 >/dev/null
 fi
 cp "${ROOT_DIR}/build/bin/iceunit" "${STAGE_DIR}/bin/iceunit"
 chmod +x "${STAGE_DIR}/bin/iceunit"

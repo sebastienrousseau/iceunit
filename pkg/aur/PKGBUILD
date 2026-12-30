@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
 pkgname=iceunit
-pkgver=0.0.3
+pkgver=0.0.4
 pkgrel=1
 pkgdesc="CachyOS hardware enablement and Niri + Dux Shell workstation installer for MacBookAir9,1 (T2)"
 arch=('x86_64' 'aarch64')
