@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [`docs/POLICIES.md`](docs/POLICIES.md) (`0.0.1`
 increments per release on the `v0.0.x` series).
 
+## [0.0.4] - 2026-12-30
+
+### Changed
+
+- **Go TUI Dependencies (`installer/go.mod`)**: bumped `github.com/charmbracelet/bubbles` (`v1.0.0` -> `v1.0.1`), `github.com/charmbracelet/bubbletea` (`v1.3.10` -> `v1.3.11`), and `github.com/charmbracelet/lipgloss` (`v1.1.0` -> `v1.1.1`).
+- **CI & Supply-Chain Action Pins (`.github/workflows/`)**: bumped 40-character SHA pins for `actions/setup-go` (`v7.0.0` -> `v7.1.0`), `actions/dependency-review-action` (`v5.0.0` -> `v5.0.1`), `github/codeql-action/upload-sarif` (`v4.39.5` -> `v4.39.7`), and `sigstore/cosign-installer` (`v4.1.3` -> `v4.1.4`).
+- **Documentation Tooling (`package.json`)**: bumped dev-only `vitepress` (`1.6.3` -> `1.6.4`) and `feed` (`^4.2.2` -> `^6.0.0`).
+
 ## [0.0.3] - 2026-12-29
 
 ### Added

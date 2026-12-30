@@ -4,6 +4,14 @@ description: Release history and known issues for CachyOS MacBook Air 2020 scrip
 
 # Changelog
 
+## v0.0.4 - December 2026
+
+### Changed
+
+- **Go TUI Dependencies (`installer/go.mod`)**: bumped `bubbles` (`v1.0.0` -> `v1.0.1`), `bubbletea` (`v1.3.10` -> `v1.3.11`), and `lipgloss` (`v1.1.0` -> `v1.1.1`)
+- **CI & Supply-Chain Action Pins (`.github/workflows/`)**: refreshed 40-character SHA pins for `actions/setup-go` (`v7.1.0`), `actions/dependency-review-action` (`v5.0.1`), `github/codeql-action/upload-sarif` (`v4.39.7`), and `sigstore/cosign-installer` (`v4.1.4`)
+- **Documentation Tooling (`package.json`)**: bumped dev-only `vitepress` (`1.6.3` -> `1.6.4`) and `feed` (`^4.2.2` -> `^6.0.0`)
+
 ## v0.0.3 — December 2026
 
 ### Added

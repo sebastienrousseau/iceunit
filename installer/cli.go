@@ -11,7 +11,7 @@ import (
 )
 
 // version is stamped at build time via -ldflags="-X main.version=X.Y.Z".
-var version = "0.0.3"
+var version = "0.0.4"
 
 type cliFlag struct {
 	Long  string

@@ -153,7 +153,7 @@ fuzz: ## Replay Go fuzz seed corpus (or mutate when FUZZTIME=10s is set)
 
 sbom: ## Generate CycloneDX 1.5 JSON SBOM from installer/go.mod into dist/
 	@mkdir -p dist
-	python3 tools/sbom_gen.py --version "$${VERSION:-0.0.3}" --output "dist/iceunit-$${VERSION:-0.0.3}.cdx.json"
+	python3 tools/sbom_gen.py --version "$${VERSION:-0.0.4}" --output "dist/iceunit-$${VERSION:-0.0.4}.cdx.json"
 
 demo: ## Render .github/demo.gif from .github/demo.tape via VHS
 	$(MAKE) -f GNUmakefile build-bin

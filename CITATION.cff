@@ -19,8 +19,8 @@ url: "https://iceunit.com/"
 license:
   - Apache-2.0
   - MIT
-version: 0.0.3
-date-released: "2026-12-29"
+version: 0.0.4
+date-released: "2026-12-30"
 keywords:
   - cachyos
   - macbook-air-2020

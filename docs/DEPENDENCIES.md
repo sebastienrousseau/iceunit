@@ -14,21 +14,21 @@ here (`~/Code/AGENTS.md` section 11).
 
 | Dependency | Kind | Pin | Where |
 | :--- | :--- | :--- | :--- |
-| `github.com/charmbracelet/bubbles` | Go runtime (TUI) | `v1.0.0` | `installer/go.mod`, `installer/go.sum` |
-| `github.com/charmbracelet/bubbletea` | Go runtime (TUI) | `v1.3.10` | `installer/go.mod`, `installer/go.sum` |
-| `github.com/charmbracelet/lipgloss` | Go runtime (TUI) | `v1.1.0` | `installer/go.mod`, `installer/go.sum` |
+| `github.com/charmbracelet/bubbles` | Go runtime (TUI) | `v1.0.1` | `installer/go.mod`, `installer/go.sum` |
+| `github.com/charmbracelet/bubbletea` | Go runtime (TUI) | `v1.3.11` | `installer/go.mod`, `installer/go.sum` |
+| `github.com/charmbracelet/lipgloss` | Go runtime (TUI) | `v1.1.1` | `installer/go.mod`, `installer/go.sum` |
 | `golang.org/x/sys` | Go indirect | `v0.44.0` | `installer/go.mod`, `installer/go.sum` |
-| `vitepress` | Docs dev-only (`private: true`) | `1.6.3` (`vite ^6.4.6`) | `package.json`, `package-lock.json` |
-| `feed` | Docs dev-only (`private: true`) | `^4.2.2` | `package.json`, `package-lock.json` |
+| `vitepress` | Docs dev-only (`private: true`) | `1.6.4` (`vite ^6.4.6`) | `package.json`, `package-lock.json` |
+| `feed` | Docs dev-only (`private: true`) | `^6.0.0` | `package.json`, `package-lock.json` |
 | `gitleaks` | CI secret scanner binary | `8.30.1` (SHA-256 verified) | `.github/workflows/tests.yml` |
 | `actions/checkout` | GitHub Action | `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1) | `.github/workflows/*.yml` |
-| `actions/setup-go` | GitHub Action | `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` (v7.0.0) | `.github/workflows/*.yml` |
+| `actions/setup-go` | GitHub Action | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` (v7.1.0) | `.github/workflows/*.yml` |
 | `actions/upload-artifact` | GitHub Action | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` (v7.0.2) | `.github/workflows/tests.yml`, `release.yml` |
 | `actions/attest-build-provenance` | GitHub Action | `4d101475d8b20a2381f78447822ac1eab6504dd8` (v4.2.2) | `.github/workflows/release.yml` |
-| `actions/dependency-review-action` | GitHub Action | `a1d282b36b6f3519aa1f3fc636f609c47dddb294` (v5.0.0) | `.github/workflows/dependency-review.yml` |
+| `actions/dependency-review-action` | GitHub Action | `bbc44d14a204704ccc493733616cd1e93a0321ec` (v5.0.1) | `.github/workflows/dependency-review.yml` |
 | `ossf/scorecard-action` | GitHub Action | `23f22cd43608bae7a1f1fa2603d7314dee9538a5` (v2.6.0) | `.github/workflows/scorecard.yml` |
-| `github/codeql-action/upload-sarif` | GitHub Action | `915412ff23e8b7659517e607487dbeae018f2934` (v4.39.5) | `.github/workflows/scorecard.yml` |
-| `sigstore/cosign-installer` | GitHub Action | `756fe2d284c7292c4e9b62c8a28f1e5629c59532` (v4.1.3) | `.github/workflows/release.yml` |
+| `github/codeql-action/upload-sarif` | GitHub Action | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` (v4.39.7) | `.github/workflows/scorecard.yml` |
+| `sigstore/cosign-installer` | GitHub Action | `881c63bd87e38389154debd8331404ce7ca8a3ab` (v4.1.4) | `.github/workflows/release.yml` |
 
 ## Removals (Baseline Reduction)
 
